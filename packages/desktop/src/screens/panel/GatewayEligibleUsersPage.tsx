@@ -276,7 +276,7 @@ export function GatewayEligibleUsersPage() {
     if (applied.mobile) bits.push(`mobile`);
     if (applied.empCode) bits.push(`emp`);
     if (applied.state) bits.push(`state`);
-    if (applied.played) bits.push(`played:${applied.played}`);
+    if (applied.played?.length) bits.push(`played:${applied.played.join(',')}`);
     if (applied.sortBy) bits.push(`${applied.sortBy} ${applied.sortOrder || ''}`.trim());
     return bits.join(' · ');
   }, [applied, itemsPerPage, total]);
@@ -438,24 +438,31 @@ export function GatewayEligibleUsersPage() {
       {
         id: 'played',
         label: 'Played',
-        width: 110,
+        width: 130,
         filter: (
           <FilterCell>
             <TextField
               select
               size="small"
               fullWidth
-              value={draft.played || ''}
+              value={draft.played || []}
               onChange={(e) => {
-                const played = e.target.value;
+                const raw = e.target.value;
+                const played = typeof raw === 'string' ? raw.split(',').filter(Boolean) : raw;
                 setDraft((prev) => ({ ...prev, played }));
                 setApplied((prev) => ({ ...prev, played }));
                 setPage(1);
               }}
-              SelectProps={{ displayEmpty: true }}
+              SelectProps={{
+                multiple: true,
+                displayEmpty: true,
+                renderValue: (selected) => {
+                  const list = selected as string[];
+                  return list.length ? list.join(', ') : 'All';
+                },
+              }}
               sx={pillSelectSx}
             >
-              <MenuItem value="">All</MenuItem>
               {PLAYED_OPTIONS.map((opt) => (
                 <MenuItem key={opt} value={opt}>
                   {opt}

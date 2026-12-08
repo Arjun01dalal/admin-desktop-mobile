@@ -32,7 +32,7 @@ import {
 import { styles } from './GatewayEligibleUsersScreen.styles';
 
 const PAGE_SIZE_OPTIONS = pickPageSizes([10, 20, 50, 100]);
-const PLAYED_OPTIONS = ['', 'E', 'C', 'S'] as const;
+const PLAYED_OPTIONS = ['E', 'C', 'S'] as const;
 
 type SearchField = 'name' | 'mobile' | 'empCode';
 
@@ -118,9 +118,16 @@ export function GatewayEligibleUsersScreen() {
     setPage(1);
   }, []);
 
-  const setPlayed = useCallback((played: string) => {
-    setDraft((prev) => ({ ...prev, played }));
-    setApplied((prev) => ({ ...prev, played }));
+  const togglePlayed = useCallback((code: string) => {
+    const update = (prev: GatewayEligibleFilters) => {
+      const current = prev.played || [];
+      const played = current.includes(code)
+        ? current.filter((item) => item !== code)
+        : [...current, code];
+      return { ...prev, played };
+    };
+    setDraft(update);
+    setApplied(update);
     setPage(1);
   }, []);
 
@@ -277,16 +284,32 @@ export function GatewayEligibleUsersScreen() {
 
         <Text style={styles.chipsLabel}>Played</Text>
         <View style={styles.chipsRow}>
+          <TouchableOpacity
+            style={[styles.chip, !(draft.played || []).length && styles.chipActive]}
+            onPress={() => {
+              setDraft((prev) => ({ ...prev, played: [] }));
+              setApplied((prev) => ({ ...prev, played: [] }));
+              setPage(1);
+            }}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                !(draft.played || []).length && styles.chipTextActive,
+              ]}
+            >
+              All
+            </Text>
+          </TouchableOpacity>
           {PLAYED_OPTIONS.map((opt) => {
-            const label = opt || 'All';
-            const active = (draft.played || '') === opt;
+            const active = (draft.played || []).includes(opt);
             return (
               <TouchableOpacity
-                key={label}
+                key={opt}
                 style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setPlayed(opt)}
+                onPress={() => togglePlayed(opt)}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{opt}</Text>
               </TouchableOpacity>
             );
           })}

@@ -1,6 +1,7 @@
 /**
  * Gateway-eligible users — parsers for POST /User/gateway-eligible-users.
- * Parity with admin-panel-domains GatewayEligibleUsersPage.
+ * Payload shape:
+ * { pageNo, itemPerPage, played?: string[], sortBy?, sortOrder?, ...filters }
  */
 
 export type GatewayEligibleSortBy = 'pnl';
@@ -10,7 +11,8 @@ export type GatewayEligibleFilters = {
   state?: string;
   name?: string;
   mobile?: string;
-  played?: string;
+  /** API expects `played` as string[] e.g. ["E","C"]. */
+  played?: string[];
   eligibilityReason?: string;
   sortBy?: GatewayEligibleSortBy | '';
   sortOrder?: 'asc' | 'desc' | '';
@@ -39,6 +41,19 @@ export type GatewayEligibleResult = {
   itemPerPage: number;
 };
 
+export type GatewayEligiblePayload = {
+  pageNo: number;
+  itemPerPage: number;
+  empCode?: string;
+  state?: string;
+  name?: string;
+  mobile?: string;
+  played?: string[];
+  eligibilityReason?: string;
+  sortBy?: string;
+  sortOrder?: string;
+};
+
 const text = (value: unknown) => String(value ?? '').trim();
 
 const toAmount = (value: unknown): number | null => {
@@ -48,8 +63,11 @@ const toAmount = (value: unknown): number | null => {
 };
 
 const toStringList = (value: unknown): string[] => {
-  if (!Array.isArray(value)) return [];
-  return value.map((item) => text(item)).filter(Boolean);
+  if (Array.isArray(value)) {
+    return value.map((item) => text(item)).filter(Boolean);
+  }
+  const single = text(value);
+  return single ? [single] : [];
 };
 
 export const emptyGatewayEligibleFilters = (): GatewayEligibleFilters => ({
@@ -57,19 +75,21 @@ export const emptyGatewayEligibleFilters = (): GatewayEligibleFilters => ({
   state: '',
   name: '',
   mobile: '',
-  played: '',
+  played: [],
   eligibilityReason: '',
   sortBy: '',
   sortOrder: '',
 });
 
-export const compactGatewayEligibleFilters = (filters: GatewayEligibleFilters) => {
-  const next: Record<string, string> = {};
+export const compactGatewayEligibleFilters = (
+  filters: GatewayEligibleFilters,
+): Omit<GatewayEligiblePayload, 'pageNo' | 'itemPerPage'> => {
+  const next: Omit<GatewayEligiblePayload, 'pageNo' | 'itemPerPage'> = {};
   const empCode = text(filters.empCode);
   const state = text(filters.state);
   const name = text(filters.name);
   const mobile = text(filters.mobile);
-  const played = text(filters.played);
+  const played = toStringList(filters.played);
   const eligibilityReason = text(filters.eligibilityReason);
   const sortBy = text(filters.sortBy);
   const sortOrder = text(filters.sortOrder);
@@ -77,7 +97,7 @@ export const compactGatewayEligibleFilters = (filters: GatewayEligibleFilters) =
   if (state) next.state = state;
   if (name) next.name = name;
   if (mobile) next.mobile = mobile;
-  if (played) next.played = played;
+  if (played.length) next.played = played;
   if (eligibilityReason) next.eligibilityReason = eligibilityReason;
   if (sortBy) next.sortBy = sortBy;
   if (sortOrder) next.sortOrder = sortOrder;
@@ -88,7 +108,7 @@ export const buildGatewayEligiblePayload = (
   pageNo: number,
   itemPerPage: number,
   filters: GatewayEligibleFilters,
-) => ({
+): GatewayEligiblePayload => ({
   pageNo: Math.max(1, Number(pageNo) || 1),
   itemPerPage: Math.max(1, Number(itemPerPage) || 20),
   ...compactGatewayEligibleFilters(filters),
