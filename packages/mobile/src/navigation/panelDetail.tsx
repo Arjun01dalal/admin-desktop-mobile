@@ -60,6 +60,7 @@ const DETAIL_PERMISSION_BY_PATH: Readonly<Record<string, Permission>> = {
   '/caller-responsibility/deposit-list': Permissions.caller_responsibility,
   '/caller-responsibility/details': Permissions.caller_responsibility,
   '/caller-responsibility/bot-users': Permissions.caller_responsibility,
+  '/caller-responsibility/automation-bot-calls': Permissions.caller_responsibility,
   '/funds/mid-groups': Permissions.Deposit_Config,
   '/unique_deposit_pending/caller-wise': Permissions.Unique_Deposit_Pending_User,
 };
@@ -368,6 +369,16 @@ export const PANEL_DETAIL_ROUTES: PanelDetailRoute[] = [
     title: 'Active Bot Users',
     getComponent: lazyOnce('/caller-responsibility/bot-users', () =>
       named(require('../screens/dashboards/details/ActiveBotUsersScreen'), 'ActiveBotUsersScreen'),
+    ),
+  },
+  {
+    path: '/caller-responsibility/automation-bot-calls',
+    title: 'Automation Bot Calls',
+    getComponent: lazyOnce('/caller-responsibility/automation-bot-calls', () =>
+      named(
+        require('../screens/dashboards/details/AutomationBotCallsScreen'),
+        'AutomationBotCallsScreen',
+      ),
     ),
   },
   {

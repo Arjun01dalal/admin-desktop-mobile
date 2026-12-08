@@ -28,7 +28,7 @@ import { formatDisplayDate, formatDisplayTime, todayIST } from '../../../utils/d
 import { DetailFilterBar } from './DetailFilterBar';
 import { RowDetailSheet, type SheetAction, type SheetField } from './RowDetailSheet';
 import { styles } from './UpiPaymentsScreen.styles';
-import { display } from '../../../utils/display';
+import { display, maskMobile } from '../../../utils/display';
 
 type NotifRow = {
   _id?: string;
@@ -801,7 +801,7 @@ export function UpiPaymentsScreen() {
             <Text style={styles.modalLabel}>Remark</Text>
             <Text style={styles.modalNote}>
               {approveItem
-                ? `Deposite failure of ${approveItem.userName} through ${approveItem.paymentGatewayName} pay with order id ${approveItem.orderId} and mobile no ${approveItem.userMobile ?? ''}`
+                ? `Deposite failure of ${approveItem.userName} through ${approveItem.paymentGatewayName} pay with order id ${approveItem.orderId} and mobile no ${maskMobile(approveItem.userMobile ?? '', canShowMobile)}`
                 : ''}
             </Text>
             <TouchableOpacity

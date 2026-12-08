@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import CryptoJS from 'crypto-js';
 import { getApiBaseUrl, getRecordingAuthCredentials } from '../config';
+import { appStorage } from '../lib/webShim';
 
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 const MIN_BYTES = 64;
@@ -111,11 +112,15 @@ function authHeaders(authorization: string): Record<string, string> {
   return { Authorization: authorization, Accept: 'audio/*,*/*;q=0.8' };
 }
 
+type DownloadResult =
+  | { ok: true; uri: string }
+  | { ok: false; status?: number; message: string };
+
 async function downloadToFile(
   url: string,
   dest: string,
   headers?: Record<string, string>,
-): Promise<string | null> {
+): Promise<DownloadResult> {
   try {
     const result = await withTimeout(
       FileSystem.downloadAsync(url, dest, headers ? { headers } : undefined),
@@ -123,17 +128,28 @@ async function downloadToFile(
       'Recording download timed out.',
     );
     if (result.status < 200 || result.status >= 300) {
-      if (result.status === 401 || result.status === 403) return null;
-      throw new Error(`Recording could not be loaded (${result.status}).`);
+      return {
+        ok: false,
+        status: result.status,
+        message:
+          result.status === 401 || result.status === 403
+            ? 'Recording server rejected credentials.'
+            : `Recording could not be loaded (${result.status}).`,
+      };
     }
     const info = await FileSystem.getInfoAsync(result.uri);
     if (!info.exists || (info.size ?? 0) < MIN_BYTES) {
-      throw new Error('Recording file is empty or invalid.');
+      return { ok: false, message: 'Recording file is empty or invalid.' };
     }
-    return result.uri;
+    return { ok: true, uri: result.uri };
   } catch (err) {
-    if (err instanceof Error && err.message === 'Recording download timed out.') throw err;
-    return null;
+    if (err instanceof Error && err.message === 'Recording download timed out.') {
+      return { ok: false, message: err.message };
+    }
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Recording download failed.',
+    };
   }
 }
 
@@ -162,16 +178,53 @@ export async function prepareRecordingFile(remoteUrl: string): Promise<string> {
   // Signed / public URLs last — extra Authorization can break Twilio tokens.
   if (!envAuth) attempts.push({ label: 'plain' });
 
+  let lastError = '';
   for (const attempt of attempts) {
     const local = await downloadToFile(url, dest, attempt.headers);
-    if (local) return local;
+    if (local.ok) return local.uri;
+    lastError = local.message;
+    if (local.status === 401 || local.status === 403) continue;
   }
 
   if (envAuth) {
-    throw new Error('Recording server rejected the credentials.');
+    throw new Error(lastError || 'Recording server rejected the credentials.');
   }
 
   throw new Error(
-    'Recording could not be downloaded. Set RECORDING_BASIC_AUTH in mobile .env or try Open in browser.',
+    lastError ||
+      'Recording could not be downloaded. Set RECORDING_BASIC_AUTH in mobile .env or try Open in browser.',
   );
+}
+
+/**
+ * Auth recording stream for Automation Bot Calls
+ * (`GET /SubAdmin/automation-bot-calls/{id}/recording` with Bearer).
+ * This is the reliable on-device play path (admin blob parity).
+ */
+export async function prepareAutomationBotRecording(id: string): Promise<string> {
+  const callId = String(id || '').trim();
+  if (!callId) throw new Error('Call id missing');
+  const token = appStorage.getItem('token');
+  if (!token) throw new Error('Not signed in');
+
+  const cacheDir = FileSystem.cacheDirectory;
+  if (!cacheDir) throw new Error('No cache directory available.');
+  const dest = `${cacheDir}automation-bot-${callId}-${Date.now()}.mp3`;
+  const url = `${getApiBaseUrl()}/SubAdmin/automation-bot-calls/${encodeURIComponent(callId)}/recording`;
+
+  const bearer = await downloadToFile(url, dest, authHeaders(`Bearer ${token}`));
+  if (bearer.ok) return bearer.uri;
+
+  // Fallback: env Basic Auth (same as other call recordings) if Bearer path fails.
+  const envAuth = getEnvAuthHeader();
+  if (envAuth) {
+    const basic = await downloadToFile(
+      url,
+      `${cacheDir}automation-bot-${callId}-basic-${Date.now()}.mp3`,
+      authHeaders(envAuth),
+    );
+    if (basic.ok) return basic.uri;
+  }
+
+  throw new Error(bearer.message || 'Recording could not be downloaded.');
 }

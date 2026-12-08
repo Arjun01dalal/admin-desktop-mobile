@@ -1,7 +1,9 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 
 import type { BankAccount, DaySheetItem, MidAllotment, MidRecord } from './api';
+import { DateField } from '../../../../components/DateField';
 import { ScreenFlatList } from '../../../../dashboards/ui/ScreenFlatList';
 import { AllotRow, BankRow, DaySheetRow, MidRow } from './DarRows';
 import { styles } from './DailyAccountReportScreen.styles';
@@ -9,6 +11,7 @@ import { useDarAllotments } from './useDarAllotments';
 import { useDarDaySheet } from './useDarDaySheet';
 import { useDarAccess } from './useDarAccess';
 import { useDarBanks } from './useDarBanks';
+import { useDarPaymentRequest } from './useDarPaymentRequest';
 import { colors } from '../../../../theme';
 import type { DarListRow } from './types';
 import { useDarMids } from './useDarMids';
@@ -17,9 +20,13 @@ import {
   BalanceEntryModal,
   BankFormModal,
   MidFormModal,
+  PaymentRequestModal,
 } from './DarModals';
 
 export function DailyAccountReportScreen() {
+  const navigation = useNavigation<{
+    navigate: (name: string, params?: { midId: string; midLabel?: string; date?: string }) => void;
+  }>();
   const access = useDarAccess();
   const [bankCount, setBankCount] = useState(0);
   const [midCount, setMidCount] = useState(0);
@@ -40,6 +47,8 @@ export function DailyAccountReportScreen() {
     allotmentVersion,
   });
 
+  const paymentRequest = useDarPaymentRequest(access.updatedBy);
+
   const banks = useDarBanks({
     enabled: access.canBank,
     tab: access.tab,
@@ -54,6 +63,19 @@ export function DailyAccountReportScreen() {
     onMidCount: setMidCountCb,
     onBankCount: patchBankCount,
   });
+
+  const openLedger = useCallback(
+    (row: DaySheetItem) => {
+      const midId = String(row.midId || '').trim();
+      if (!midId) return;
+      navigation.navigate('/daily-account-report/ledger', {
+        midId,
+        midLabel: row.mid || midId,
+        date: row.date || day.date,
+      });
+    },
+    [day.date, navigation],
+  );
 
   const allot = useDarAllotments({
     enabled: access.canAllot,
@@ -136,13 +158,11 @@ export function DailyAccountReportScreen() {
 
             {tab === 'balance' ? (
               <View style={styles.toolbar}>
-                <TextInput
+                <DateField
                   style={styles.search}
                   value={day.date}
-                  onChangeText={day.setDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.muted}
-                  autoCapitalize="none"
+                  onChange={day.setDate}
+                  placeholder="Date (IST)"
                 />
                 <TextInput
                   style={styles.search}
@@ -230,7 +250,14 @@ export function DailyAccountReportScreen() {
         }
         renderItem={({ item }: { item: DarListRow }) => {
           if (tab === 'balance') {
-            return <DaySheetRow row={item as DaySheetItem} onEntry={day.openEntry} />;
+            return (
+              <DaySheetRow
+                row={item as DaySheetItem}
+                onEntry={day.openEntry}
+                onLedger={openLedger}
+                onRequest={paymentRequest.openRequest}
+              />
+            );
           }
           if (tab === 'banks') {
             const row = item as BankAccount;
@@ -301,6 +328,17 @@ export function DailyAccountReportScreen() {
         setPickSubOpen={allot.setPickSubOpen}
         onClose={() => allot.setAllotModal(false)}
         onSave={() => void allot.submitAllot()}
+      />
+
+      <PaymentRequestModal
+        open={paymentRequest.open}
+        saving={paymentRequest.saving}
+        form={paymentRequest.form}
+        setForm={paymentRequest.setForm}
+        image={paymentRequest.image}
+        onPickImage={() => void paymentRequest.pickImage()}
+        onClose={() => paymentRequest.setOpen(false)}
+        onSave={() => void paymentRequest.submit()}
       />
     </>
   );

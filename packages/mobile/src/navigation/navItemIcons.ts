@@ -72,6 +72,7 @@ const NAV_ITEM_ICONS: Record<string, MaterialIconName> = {
   withdrawal: 'north',
   activeUserWithdrawal: 'pending-actions',
   blockWithdrawal: 'money-off',
+  withdrawalConsent: 'verified-user',
   ggrAlert: 'notifications-active',
   withdrawalFund: 'account-balance',
   fundRequest: 'request-page',

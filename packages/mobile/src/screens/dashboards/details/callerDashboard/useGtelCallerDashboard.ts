@@ -2,13 +2,18 @@
 import { useMemo } from 'react';
 import {
   CALLER_ROLE_IDS,
-  EMPCODE_LIST_FILTER_ROLE_ID,
+  isEmpCodeScopedCallerRole,
   isGtelCallerHeadDashboardRole,
   type GtelCallerDashCard,
   type GtelCallerDashRow,
 } from '@astro/shared';
 import { queryKeys } from '../../../../api/queryKeys';
-import { hasPermission, isCallerRole, isFullAccessNavRole } from '../../../../auth/permissions';
+import {
+  getRoleName,
+  hasPermission,
+  isCallerRole,
+  isFullAccessNavRole,
+} from '../../../../auth/permissions';
 import { useScreenQuery } from '../../../../hooks/useScreenQuery';
 import { getStoredUser } from '../../../../lib/webShim';
 import { fetchGtelCallerDashboard } from './fetchGtelCallerDashboard';
@@ -17,6 +22,7 @@ export function useGtelCallerDashboard(filters: {
   from: string;
   to: string;
   empCode: string;
+  isBot: boolean;
 }): {
   canAccess: boolean;
   lockEmpCode: boolean;
@@ -33,8 +39,8 @@ export function useGtelCallerDashboard(filters: {
   const loginEmpCode = String(admin?.empCode || '').trim();
   const loginUserId = String(admin?._id || '').trim();
   const roleId = String(admin?.Role_ID || '');
-  const isCallerNew = roleId === EMPCODE_LIST_FILTER_ROLE_ID;
-  const isCaller = CALLER_ROLE_IDS.has(roleId) || isCallerRole(admin);
+  const isCallerNew = isEmpCodeScopedCallerRole(roleId, getRoleName(admin));
+  const isCaller = CALLER_ROLE_IDS.has(roleId) || isCallerRole(admin) || isCallerNew;
   const restrictToAssignedCallers = isGtelCallerHeadDashboardRole(roleId);
   const lockEmpCode = (isCaller || isCallerNew) && Boolean(loginEmpCode);
 
@@ -49,6 +55,7 @@ export function useGtelCallerDashboard(filters: {
       from: filters.from,
       to: filters.to,
       empCode: filters.empCode,
+      isBot: filters.isBot === true,
       lockEmpCode,
       loginEmpCode,
       restrictToAssignedCallers,
@@ -59,6 +66,7 @@ export function useGtelCallerDashboard(filters: {
     [
       filters.empCode,
       filters.from,
+      filters.isBot,
       filters.to,
       lockEmpCode,
       loginEmpCode,

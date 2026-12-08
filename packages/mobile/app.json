@@ -69,6 +69,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withLockFontScale.cjs",
       "expo-dev-client",
       "expo-asset",
       "expo-font",

@@ -19,12 +19,13 @@ import {
 } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { secureApi } from '../../../api/client';
+import { hasPermission } from '../../../auth/permissions';
 import { parseLudoGameOptions } from '../../../dashboards/gameMetrics';
 import { toDisplayText } from '../../../dashboards/jyotish/jyotishMapping';
 import { colors, spacing } from '../../../theme';
 import { RowDetailSheet, type SheetField } from './RowDetailSheet';
 import { styles } from './LudoPlayerWiseRtpScreen.styles';
-import { display } from '../../../utils/display';
+import { display, maskMobile } from '../../../utils/display';
 
 type GameOption = { value: string; label: string };
 
@@ -76,6 +77,7 @@ function formatRtpBound(value?: number) {
 }
 
 export function LudoPlayerWiseRtpScreen() {
+  const canShowMobile = hasPermission('show_mobile');
   const params = (useRoute().params ?? {}) as Record<string, unknown>;
   const initialGameId =
     typeof params.gameId === 'string' && params.gameId !== 'All' ? params.gameId : '';
@@ -238,9 +240,9 @@ export function LudoPlayerWiseRtpScreen() {
       { label: 'Operator', value: display(selected.operatorId) },
       { label: 'Updated On', value: formatUpdatedOn(selected.updatedOn) },
       { label: 'Name', value: display(selected.name) },
-      { label: 'Mobile', value: display(selected.mobile) },
+      { label: 'Mobile', value: maskMobile(selected.mobile, canShowMobile) },
     ];
-  }, [selected]);
+  }, [selected, canShowMobile]);
 
   return (
     <ScrollView

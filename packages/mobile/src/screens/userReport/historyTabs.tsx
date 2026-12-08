@@ -6,6 +6,7 @@ import { floorNum } from '../../dashboards/mergeMetrics';
 import { type DataTableColumn } from '../../dashboards/ui/DataTable';
 import { ResponsiveTable } from '../../dashboards/ui/ResponsiveTable';
 import { secureApi } from '../../api/client';
+import { hasPermission } from '../../auth/permissions';
 import {
   filledFilters,
   HistoryFilterBar,
@@ -23,6 +24,7 @@ import {
   when,
   type Rec,
 } from './helpers';
+import { maskMobile } from '../../utils/display';
 
 /* -------------------------------- game tab -------------------------------- */
 
@@ -197,6 +199,8 @@ export function FundTab({ userId }: { userId: string }) {
     void load();
   }, [load]);
 
+  const canShowMobile = hasPermission('show_mobile');
+
   const columns = useMemo<DataTableColumn<Rec>[]>(() => {
     const updatedByName = (r: Rec) => {
       const u = r.updatedBy;
@@ -237,7 +241,12 @@ export function FundTab({ userId }: { userId: string }) {
           width: 140,
           render: (r) => display(r.transactionId ?? r.orderId),
         },
-        { key: 'mobile', label: 'Mobile', width: 110, render: (r) => display(r.mobile) },
+        {
+          key: 'mobile',
+          label: 'Mobile',
+          width: 110,
+          render: (r) => maskMobile(r.mobile, canShowMobile),
+        },
         { key: 'account', label: 'Account No', width: 130, render: (r) => display(r.accountNo) },
         {
           key: 'holder',
@@ -327,7 +336,7 @@ export function FundTab({ userId }: { userId: string }) {
         key: 'mobile',
         label: 'Mobile',
         width: 110,
-        render: (r) => display(r.mobile ?? r.userMobile),
+        render: (r) => maskMobile(r.mobile ?? r.userMobile, canShowMobile),
       },
       { key: 'city', label: 'City', width: 100, render: (r) => display(r.city ?? r.userCity) },
       { key: 'state', label: 'State', width: 100, render: (r) => display(r.state ?? r.userState) },
@@ -335,7 +344,7 @@ export function FundTab({ userId }: { userId: string }) {
       { key: 'lng', label: 'Longitude', width: 90, render: (r) => display(r.longitude) },
       { key: 'updatedBy', label: 'Updated By', width: 120, render: updatedByName },
     ];
-  }, [type]);
+  }, [type, canShowMobile]);
 
   return (
     <View>

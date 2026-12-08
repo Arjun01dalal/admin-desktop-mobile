@@ -21,10 +21,13 @@ import {
   WHATSAPP_UP_RAJ_NUMBER,
   availableGatewayMidPositions,
   buildGatewayMidSavePayload,
+  buildGatewayMidSkipPayload,
   buildGatewayMidStatusPayload,
   dedupeStrings,
   formStateFromGatewayMidRow,
   formatGatewayTypeLabel,
+  gatewayMidActivateBlockedMessage,
+  gatewayMidGroupRunLabel,
   getGatewayMidRowId,
   groupGatewayMids,
   isWhatsappType,
@@ -32,7 +35,9 @@ import {
   parseDistinctMidOptions,
   parseGatewayNameOptions,
   parseGatewayUpisResponse,
-  setTypeSettingActive,
+  parseTypeActionResponse,
+  setTypeSettingStarted,
+  supportsGatewayMidSkip,
   validateGatewayMidForm,
   type GatewayMidFormState,
   type GatewayMidRow,
@@ -77,6 +82,38 @@ function ChipRow({
   );
 }
 
+type FormPickerField = 'type' | 'name' | 'mid';
+
+function SelectField({
+  value,
+  placeholder,
+  onPress,
+  formatLabel,
+}: {
+  value: string;
+  placeholder: string;
+  onPress: () => void;
+  formatLabel?: (value: string) => string;
+}) {
+  const shown = value ? (formatLabel ? formatLabel(value) : value) : '';
+  return (
+    <TouchableOpacity
+      style={styles.selectBtn}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={placeholder}
+    >
+      <Text
+        style={[styles.selectBtnText, !shown && styles.selectBtnPlaceholder]}
+        numberOfLines={1}
+      >
+        {shown || placeholder}
+      </Text>
+      <Text style={styles.selectChevron}>▾</Text>
+    </TouchableOpacity>
+  );
+}
+
 export function WhatsappMidScreen() {
   const insets = useSafeAreaInsets();
   const [rows, setRows] = useState<GatewayMidRow[]>([]);
@@ -93,6 +130,8 @@ export function WhatsappMidScreen() {
   const [editingId, setEditingId] = useState('');
   const [form, setForm] = useState<GatewayMidFormState>(EMPTY_GATEWAY_MID_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const [pickerField, setPickerField] = useState<FormPickerField | null>(null);
+  const [pickerQuery, setPickerQuery] = useState('');
   const genRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -154,6 +193,59 @@ export function WhatsappMidScreen() {
     [rows, form.name, editingId],
   );
 
+  const pickerOptions = useMemo(() => {
+    if (pickerField === 'type') return typeOptions;
+    if (pickerField === 'name') return nameOptions;
+    if (pickerField === 'mid') return midOptions;
+    return [];
+  }, [pickerField, typeOptions, nameOptions, midOptions]);
+
+  const filteredPickerOptions = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase();
+    if (!q) return pickerOptions;
+    return pickerOptions.filter((item) => {
+      const label =
+        pickerField === 'type' ? formatGatewayTypeLabel(item) || item : item;
+      return item.toLowerCase().includes(q) || label.toLowerCase().includes(q);
+    });
+  }, [pickerOptions, pickerQuery, pickerField]);
+
+  const openPicker = (field: FormPickerField) => {
+    setPickerField(field);
+    setPickerQuery('');
+  };
+
+  const closePicker = () => {
+    setPickerField(null);
+    setPickerQuery('');
+  };
+
+  const applyPickerValue = (value: string) => {
+    if (pickerField === 'type') {
+      setForm((prev) => ({
+        ...prev,
+        type: value,
+        whatsappNumber: isWhatsappType(value)
+          ? isWhatsappUpRajName(prev.name)
+            ? WHATSAPP_UP_RAJ_NUMBER
+            : prev.whatsappNumber
+          : '',
+      }));
+    } else if (pickerField === 'name') {
+      setForm((prev) => ({
+        ...prev,
+        name: value,
+        position: '',
+        whatsappNumber: isWhatsappUpRajName(value)
+          ? WHATSAPP_UP_RAJ_NUMBER
+          : prev.whatsappNumber,
+      }));
+    } else if (pickerField === 'mid') {
+      setForm((prev) => ({ ...prev, mid: value }));
+    }
+    closePicker();
+  };
+
   const { groups: groupedByName, totalUpis, activeCount } = useMemo(
     () => groupGatewayMids(rows),
     [rows],
@@ -167,6 +259,14 @@ export function WhatsappMidScreen() {
   const openAdd = () => {
     resetForm();
     setFormOpen(true);
+    // Refresh types when opening add (admin openPopupAndRefreshTypes)
+    void (async () => {
+      const res = await secureApi<unknown>('whatsappMid.list', {});
+      if (!res.ok) return;
+      const { types, typeSettings: nextTypeSettings } = parseGatewayUpisResponse(res.data);
+      if (types.length) setApiTypeOptions(types);
+      setTypeSettings(nextTypeSettings);
+    })();
   };
 
   const openEdit = (row: GatewayMidRow) => {
@@ -181,6 +281,15 @@ export function WhatsappMidScreen() {
   const toggleStatus = async (row: GatewayMidRow, checked: boolean) => {
     const rowId = getGatewayMidRowId(row);
     if (!rowId) return;
+
+    if (checked) {
+      const blocked = gatewayMidActivateBlockedMessage(row, typeSettings);
+      if (blocked) {
+        Alert.alert('Cannot activate', blocked);
+        return;
+      }
+    }
+
     let snapshot: GatewayMidRow[] = [];
     setRows((prev) => {
       snapshot = prev;
@@ -200,6 +309,32 @@ export function WhatsappMidScreen() {
     }
   };
 
+  const toggleSkip = async (row: GatewayMidRow, skip: boolean) => {
+    const rowId = getGatewayMidRowId(row);
+    if (!rowId || !supportsGatewayMidSkip(row.type)) return;
+
+    let snapshot: GatewayMidRow[] = [];
+    setRows((prev) => {
+      snapshot = prev;
+      return prev.map((item) =>
+        getGatewayMidRowId(item) === rowId ? { ...item, skip } : item,
+      );
+    });
+    setSheetRow((prev) =>
+      prev && getGatewayMidRowId(prev) === rowId ? { ...prev, skip } : prev,
+    );
+    const res = await secureApi('whatsappMid.updateSkip', buildGatewayMidSkipPayload(row, skip));
+    if (!res.ok) {
+      setRows(snapshot);
+      setSheetRow((prev) =>
+        prev && getGatewayMidRowId(prev) === rowId
+          ? { ...prev, skip: snapshot.find((item) => getGatewayMidRowId(item) === rowId)?.skip }
+          : prev,
+      );
+      Alert.alert('Error', res.message || 'Failed to update skip');
+    }
+  };
+
   const handleTypeAction = useCallback(
     async (type: string, action: 'start' | 'stop') => {
       const typeKey = String(type || '').trim();
@@ -207,25 +342,29 @@ export function WhatsappMidScreen() {
 
       const actionKey = `${action}:${typeKey}`;
       const previousSettings = typeSettings;
-      const nextActive = action === 'start';
+      const optimisticStarted = action === 'start';
       const label = formatGatewayTypeLabel(typeKey) || typeKey;
 
       setTypeActionKey(actionKey);
       setSubmitting(true);
-      setTypeSettings((list) => setTypeSettingActive(list, typeKey, nextActive));
+      setTypeSettings((list) => setTypeSettingStarted(list, typeKey, optimisticStarted));
 
       try {
         const res = await secureApi(
           action === 'start' ? 'whatsappMid.startType' : 'whatsappMid.stopType',
           { type: typeKey },
         );
-        if (!res.ok) {
+        const result = parseTypeActionResponse(res.data ?? { success: res.ok, message: res.message });
+        if (!res.ok || !result.ok) {
           setTypeSettings(previousSettings);
-          Alert.alert('Error', res.message || `Failed to ${action} ${label}`);
+          Alert.alert(
+            'Error',
+            (!result.ok && result.message) || res.message || `Failed to ${action} ${label}`,
+          );
           return;
         }
         await load();
-        setTypeSettings((list) => setTypeSettingActive(list, typeKey, nextActive));
+        setTypeSettings((list) => setTypeSettingStarted(list, result.type, result.started));
       } finally {
         setTypeActionKey('');
         setSubmitting(false);
@@ -305,6 +444,9 @@ export function WhatsappMidScreen() {
           label: 'Active',
           value: sheetRow.isCurrentlyActive ? 'Yes' : 'No',
         },
+        ...(supportsGatewayMidSkip(sheetRow.type)
+          ? [{ label: 'Skip', value: sheetRow.skip ? 'On' : 'Off' } satisfies SheetField]
+          : []),
       ]
     : [];
 
@@ -318,6 +460,14 @@ export function WhatsappMidScreen() {
           label: sheetRow.isCurrentlyActive ? 'Deactivate' : 'Activate',
           onPress: () => void toggleStatus(sheetRow, !sheetRow.isCurrentlyActive),
         },
+        ...(supportsGatewayMidSkip(sheetRow.type)
+          ? [
+              {
+                label: sheetRow.skip ? 'Skip Off' : 'Skip On',
+                onPress: () => void toggleSkip(sheetRow, !sheetRow.skip),
+              } satisfies SheetAction,
+            ]
+          : []),
         {
           label: 'Delete',
           tone: 'danger',
@@ -334,9 +484,10 @@ export function WhatsappMidScreen() {
         group={group}
         onOpenRow={setSheetRow}
         onToggleStatus={(row, v) => void toggleStatus(row, v)}
+        onToggleSkip={(row, v) => void toggleSkip(row, v)}
       />
     ),
-    [toggleStatus],
+    [toggleSkip, toggleStatus],
   );
 
   const listHeader = (
@@ -367,30 +518,33 @@ export function WhatsappMidScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.typeChipRow}
           >
-            {typeSettings.map(({ type, isActive }) => {
+            {typeSettings.map(({ type, started }) => {
               const starting = typeActionKey === `start:${type}`;
               const stopping = typeActionKey === `stop:${type}`;
               const busy = starting || stopping;
               return (
                 <View
                   key={type}
-                  style={[styles.typeChip, isActive ? styles.typeChipOn : null]}
+                  style={[styles.typeChip, started ? styles.typeChipOn : null]}
                 >
-                  <View style={[styles.typeDot, isActive ? styles.typeDotOn : null]} />
+                  <View style={[styles.typeDot, started ? styles.typeDotOn : null]} />
                   <Text style={styles.typeName} numberOfLines={1}>
                     {formatGatewayTypeLabel(type) || type}
+                  </Text>
+                  <Text style={started ? styles.typeStateOn : styles.typeStateOff}>
+                    {started ? 'Running' : 'Stopped'}
                   </Text>
                   <TouchableOpacity
                     style={[
                       styles.typeBtn,
-                      isActive ? styles.typeBtnStop : styles.typeBtnStart,
+                      started ? styles.typeBtnStop : styles.typeBtnStart,
                       submitting && styles.btnDisabled,
                     ]}
                     disabled={submitting}
-                    onPress={() => void handleTypeAction(type, isActive ? 'stop' : 'start')}
+                    onPress={() => void handleTypeAction(type, started ? 'stop' : 'start')}
                   >
-                    <Text style={isActive ? styles.typeBtnStopText : styles.typeBtnStartText}>
-                      {busy ? '…' : isActive ? 'Stop' : 'Start'}
+                    <Text style={started ? styles.typeBtnStopText : styles.typeBtnStartText}>
+                      {busy ? '…' : started ? 'Stop' : 'Start'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -454,84 +608,25 @@ export function WhatsappMidScreen() {
               </Text>
 
               <Text style={styles.fieldLabel}>Type</Text>
-              <ChipRow
-                options={typeOptions}
-                selected={form.type}
-                formatLabel={(value) => formatGatewayTypeLabel(value) || value}
-                onPick={(value) => {
-                  setForm((prev) => ({
-                    ...prev,
-                    type: value,
-                    whatsappNumber: isWhatsappType(value)
-                      ? isWhatsappUpRajName(prev.name)
-                        ? WHATSAPP_UP_RAJ_NUMBER
-                        : prev.whatsappNumber
-                      : '',
-                  }));
-                }}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Type"
-                placeholderTextColor={colors.muted}
+              <SelectField
                 value={form.type}
-                onChangeText={(value) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    type: value,
-                    whatsappNumber: isWhatsappType(value)
-                      ? isWhatsappUpRajName(prev.name)
-                        ? WHATSAPP_UP_RAJ_NUMBER
-                        : prev.whatsappNumber
-                      : '',
-                  }))
-                }
+                placeholder="Select Type"
+                formatLabel={(value) => formatGatewayTypeLabel(value) || value}
+                onPress={() => openPicker('type')}
               />
 
               <Text style={styles.fieldLabel}>Name</Text>
-              <ChipRow
-                options={nameOptions.slice(0, 20)}
-                selected={form.name}
-                onPick={(value) => {
-                  setForm((prev) => ({
-                    ...prev,
-                    name: value,
-                    position: '',
-                    whatsappNumber: isWhatsappUpRajName(value)
-                      ? WHATSAPP_UP_RAJ_NUMBER
-                      : prev.whatsappNumber,
-                  }));
-                }}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Name"
-                placeholderTextColor={colors.muted}
+              <SelectField
                 value={form.name}
-                onChangeText={(value) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    name: value,
-                    position: '',
-                    whatsappNumber: isWhatsappUpRajName(value)
-                      ? WHATSAPP_UP_RAJ_NUMBER
-                      : prev.whatsappNumber,
-                  }))
-                }
+                placeholder="Select Name"
+                onPress={() => openPicker('name')}
               />
 
               <Text style={styles.fieldLabel}>MID</Text>
-              <ChipRow
-                options={midOptions.slice(0, 20)}
-                selected={form.mid}
-                onPick={(value) => setForm((prev) => ({ ...prev, mid: value }))}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="MID"
-                placeholderTextColor={colors.muted}
+              <SelectField
                 value={form.mid}
-                onChangeText={(value) => setForm((prev) => ({ ...prev, mid: value }))}
+                placeholder="Select MID"
+                onPress={() => openPicker('mid')}
               />
 
               <TextInput
@@ -608,6 +703,116 @@ export function WhatsappMidScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={pickerField !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closePicker}
+      >
+        <KeyboardAvoidingView
+          style={styles.pickerBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.pickerCard}>
+            <Text style={styles.pickerTitle}>
+              {pickerField === 'type'
+                ? 'Select Type'
+                : pickerField === 'name'
+                  ? 'Select Name'
+                  : 'Select MID'}
+            </Text>
+            <Text style={styles.pickerSearchLabel}>Search</Text>
+            <View style={styles.pickerSearchRow}>
+              <TextInput
+                style={styles.pickerSearch}
+                value={pickerQuery}
+                onChangeText={setPickerQuery}
+                placeholder={
+                  pickerField === 'type'
+                    ? 'Type to search…'
+                    : pickerField === 'name'
+                      ? 'Search name…'
+                      : 'Search MID…'
+                }
+                placeholderTextColor={colors.muted}
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect={false}
+                blurOnSubmit={false}
+                clearButtonMode="while-editing"
+              />
+              {pickerQuery ? (
+                <TouchableOpacity
+                  style={styles.pickerClearBtn}
+                  onPress={() => setPickerQuery('')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text style={styles.pickerClearText}>Clear</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            <Text style={styles.pickerCount}>
+              {filteredPickerOptions.length} of {pickerOptions.length}
+            </Text>
+            <ScrollView
+              style={styles.pickerList}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {filteredPickerOptions.map((item) => {
+                const selected =
+                  pickerField === 'type'
+                    ? form.type === item
+                    : pickerField === 'name'
+                      ? form.name === item
+                      : form.mid === item;
+                const label =
+                  pickerField === 'type' ? formatGatewayTypeLabel(item) || item : item;
+                return (
+                  <TouchableOpacity
+                    key={item}
+                    style={[styles.pickerRow, selected && styles.pickerRowActive]}
+                    onPress={() => applyPickerValue(item)}
+                  >
+                    <Text
+                      style={[styles.pickerRowText, selected && styles.pickerRowTextActive]}
+                      numberOfLines={2}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+              {pickerField !== 'type' &&
+              pickerQuery.trim() &&
+              !pickerOptions.some(
+                (item) => item.toLowerCase() === pickerQuery.trim().toLowerCase(),
+              ) ? (
+                <TouchableOpacity
+                  style={styles.pickerRow}
+                  onPress={() => applyPickerValue(pickerQuery.trim())}
+                >
+                  <Text style={styles.pickerRowText}>Use “{pickerQuery.trim()}”</Text>
+                </TouchableOpacity>
+              ) : null}
+              {filteredPickerOptions.length === 0 &&
+              !(
+                pickerField !== 'type' &&
+                pickerQuery.trim() &&
+                !pickerOptions.some(
+                  (item) => item.toLowerCase() === pickerQuery.trim().toLowerCase(),
+                )
+              ) ? (
+                <Text style={styles.pickerEmpty}>No matches</Text>
+              ) : null}
+            </ScrollView>
+            <TouchableOpacity style={styles.pickerClose} onPress={closePicker}>
+              <Text style={styles.pickerCloseText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -620,13 +825,16 @@ type WhatsappMidGroupCardProps = {
   group: { name: string; rows: GatewayMidRow[] };
   onOpenRow: (row: GatewayMidRow) => void;
   onToggleStatus: (row: GatewayMidRow, checked: boolean) => void;
+  onToggleSkip: (row: GatewayMidRow, skip: boolean) => void;
 };
 
 const WhatsappMidGroupCard = memo(function WhatsappMidGroupCard({
   group,
   onOpenRow,
   onToggleStatus,
+  onToggleSkip,
 }: WhatsappMidGroupCardProps) {
+  const runLabel = gatewayMidGroupRunLabel(group.rows);
   return (
     <View style={styles.group}>
       <View style={styles.groupHeader}>
@@ -635,6 +843,7 @@ const WhatsappMidGroupCard = memo(function WhatsappMidGroupCard({
           <Text style={styles.groupLabel}>NAME</Text>
           <Text style={styles.groupTitle} numberOfLines={1}>
             {group.name}
+            {runLabel ? ` · ${runLabel}` : ''}
           </Text>
         </View>
         <View style={styles.groupBadge}>
@@ -642,7 +851,9 @@ const WhatsappMidGroupCard = memo(function WhatsappMidGroupCard({
         </View>
       </View>
       <View style={styles.cardStack}>
-      {group.rows.map((row, i) => (
+      {group.rows.map((row, i) => {
+        const canSkip = supportsGatewayMidSkip(row.type);
+        return (
         <TouchableOpacity
           key={getGatewayMidRowId(row) || `${group.name}-${i}`}
           style={styles.card}
@@ -666,8 +877,19 @@ const WhatsappMidGroupCard = memo(function WhatsappMidGroupCard({
             Max {display(row.maxDepositAllowed)} · Pos {display(row.position)}
             {row.whatsappNumber ? ` · ${row.whatsappNumber}` : ''}
           </Text>
+          {canSkip ? (
+            <View style={styles.skipRow}>
+              <Text style={styles.skipLabel}>Skip</Text>
+              <Switch
+                value={Boolean(row.skip)}
+                onValueChange={(v) => onToggleSkip(row, v)}
+                style={styles.cardSwitch}
+              />
+            </View>
+          ) : null}
         </TouchableOpacity>
-      ))}
+        );
+      })}
       </View>
     </View>
   );

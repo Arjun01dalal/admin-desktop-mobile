@@ -32,9 +32,11 @@ import {
   type NandiSessionRow,
 } from '@astro/shared';
 import { secureApi } from '../../../api/client';
+import { hasPermission } from '../../../auth/permissions';
 import { toDisplayText } from '../../../dashboards/jyotish/jyotishMapping';
 import { colors, spacing } from '../../../theme';
 import { todayIST } from '../../../utils/dates';
+import { maskMobile } from '../../../utils/display';
 import { DetailFilterBar, PAGE_SIZE_OPTIONS } from './DetailFilterBar';
 import { RowDetailSheet, type SheetField } from './RowDetailSheet';
 import { styles } from './NandiPlatformScreen.styles';
@@ -50,6 +52,7 @@ export function NandiPlatformScreen() {
   const params = (useRoute().params ?? {}) as Record<string, unknown>;
   const initialStart = typeof params.startDate === 'string' ? params.startDate : todayIST();
   const initialEnd = typeof params.endDate === 'string' ? params.endDate : todayIST();
+  const canShowMobile = hasPermission('show_mobile');
 
   const [draftStart, setDraftStart] = useState(initialStart);
   const [draftEnd, setDraftEnd] = useState(initialEnd);
@@ -216,7 +219,7 @@ export function NandiPlatformScreen() {
     const view = mapNandiPlayerRow(selectedPlayer, selectedSession);
     return [
       { label: 'User', value: view.userName },
-      { label: 'Mobile', value: view.mobile },
+      { label: 'Mobile', value: maskMobile(view.mobile, canShowMobile) },
       { label: 'Customer ID', value: view.customerId },
       { label: 'Partner Customer ID', value: view.partnerCustomerId },
       { label: 'Count', value: view.count },
@@ -226,7 +229,7 @@ export function NandiPlatformScreen() {
       { label: 'GGR', value: view.ggr, color: toneColor(view.ggrTone) },
       { label: 'Session', value: view.session },
     ];
-  }, [selectedPlayer, selectedSession]);
+  }, [selectedPlayer, selectedSession, canShowMobile]);
 
   return (
     <ScrollView

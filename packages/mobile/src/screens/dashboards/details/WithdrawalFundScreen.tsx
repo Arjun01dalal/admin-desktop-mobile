@@ -5,15 +5,8 @@
  * Views (drill-down):
  *  report      → total amount + agent chips + Type list (withdrawalFund.report)
  *  types(prov) → providers under a tapped type
- *  mids        → MID list under a tapped provider (per-MID summary counts come
- *                from withdrawalFund.latestReport, lazy-loaded on entry)
- *  withdrawals → the withdrawal-doc list for an agent chip / MID / filtered
- *                record bucket (matched / db-not-sheet / sheet-not-db);
- *                tap a row for full details.
- *
- * Skipped vs desktop: SheetUploadDialog (Excel/CSV file picker + XLSX parsing)
- * needs a document picker + sheet parser not available in this app — the
- * upload action and withdrawalFund.sheetComparison are not wired here.
+ *  mids        → MID list + Upload Sheet (per MID)
+ *  withdrawals → docs for agent / MID / match bucket; Upload Sheet when MID context
  *
  * Row detail sheet: "Add Comment" edits the local-only comment field on the row
  * (desktop does not persist it either).
@@ -22,6 +15,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import {
   Alert,
   Modal,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -31,7 +25,28 @@ import {
   View,
   type ListRenderItemInfo,
 } from 'react-native';
-import { appCodeForName, parseAgentSummaries, pickDocList, sumGroupedTotal, unpackPayload } from '@astro/shared';
+import {
+  appCodeForName,
+  bankMatchSummaryFromTypes,
+  filterWithdrawalsByMatchStatus,
+  formatWithdrawalFundHandledBy,
+  formatWithdrawalFundUploadAt,
+  hasWithdrawalFundBankSheet,
+  matchReasonLabel,
+  matchStatusOf,
+  matchToneOf,
+  parseAgentSummaries,
+  peopleFromWithdrawalFundMid,
+  statsOfWithdrawalFundMid,
+  sumGroupedTotal,
+  transformWithdrawData,
+  unpackPayload,
+  type WithdrawalFundBankSheet,
+  type WithdrawalFundDoc,
+  type WithdrawalFundMidRow,
+  type WithdrawalFundProviderRow,
+  type WithdrawalFundTypeGroup,
+} from '@astro/shared';
 import { colors } from '../../../theme';
 import { toDisplayText } from '../../../dashboards/jyotish/jyotishMapping';
 import type { DataTableColumn } from '../../../dashboards/ui/DataTable';
@@ -50,6 +65,10 @@ import { EmpCodePieChartModal, type ChartCountRow } from './EmpCodePieChartModal
 import { RowDetailSheet, type SheetAction, type SheetField } from './RowDetailSheet';
 import { styles } from './WithdrawalFundScreen.styles';
 import { display } from '../../../utils/display';
+
+function CardSeparator() {
+  return <View style={styles.cardSeparator} />;
+}
 
 /** Current Month Chart — 9608010101 + full_access / dev_full_access. */
 const WITHDRAWAL_FUND_CHART_MOBILES = new Set(['9608010101']);
@@ -80,14 +99,7 @@ function canShowCurrentMonthChart(
   );
 }
 
-type WithdrawalDoc = {
-  _id?: string;
-  amount?: number;
-  name?: string;
-  accountHolderName?: string;
-  userName?: string;
-  mobile?: string;
-  userMobile?: string;
+type WithdrawalDoc = WithdrawalFundDoc & {
   city?: string;
   state?: string;
   clientName?: string;
@@ -96,7 +108,6 @@ type WithdrawalDoc = {
   updatedOn?: string;
   transactionId?: string;
   orderId?: string;
-  empCode?: string;
   accountNo?: string;
   accountNumber?: string;
   bankName?: string;
@@ -105,31 +116,14 @@ type WithdrawalDoc = {
   ifsc?: string;
   commissionAmount?: string | number;
   dp_id?: string;
-  action?: { name?: string; status?: string | boolean; date?: string };
   gatewayName?: string;
   mid?: string | number;
   comment?: string;
-  [key: string]: unknown;
 };
 
-type MidRow = {
-  mid: string;
-  totalAmount: number;
-  withdrawals: WithdrawalDoc[];
-  count?: number;
-};
-
-type ProviderRow = {
-  type: string;
-  withdrewalProviderName: string;
-  totalAmount: number;
-  mids: MidRow[];
-};
-
-type TypeGroup = {
-  type: string;
-  providers: ProviderRow[];
-};
+type MidRow = WithdrawalFundMidRow;
+type ProviderRow = WithdrawalFundProviderRow;
+type TypeGroup = WithdrawalFundTypeGroup;
 
 type AgentSummary = {
   name: string;
@@ -163,10 +157,15 @@ type Bucket = {
 
 type MidSummaryState = {
   mid: string;
+  providerName: string;
   payload: MidReportPayload;
   matched: number;
   dbNotSheet: number;
   sheetNotDb: number;
+  bankSheet?: WithdrawalFundBankSheet | null;
+  useBankSheet?: boolean;
+  /** Full MID docs — match chips filter from this, not the current bucket. */
+  allDocs?: WithdrawalDoc[];
 } | null;
 
 function formatAmount(value: unknown): string {
@@ -198,46 +197,10 @@ function istDateTime(utcDate?: string): string {
   });
 }
 
-/** Transform API `grouped` tree → Type → Provider → MID rows (desktop parity). */
-function transformWithdrawData(grouped: unknown): TypeGroup[] {
-  if (!grouped || typeof grouped !== 'object') return [];
-
-  const groupedByType: Record<string, TypeGroup> = {};
-
-  Object.entries(grouped as Record<string, unknown>).forEach(([typeKey, providers]) => {
-    Object.entries((providers as Record<string, unknown>) || {}).forEach(
-      ([providerName, midsObj]) => {
-        const mids: MidRow[] = Object.entries((midsObj as Record<string, unknown>) || {}).map(
-          ([midName, midData]) => {
-            const md = midData as {
-              totalAmount?: number;
-              count?: number;
-            };
-            const withdrawals = pickDocList<WithdrawalDoc>(midData);
-            return {
-              mid: midName,
-              totalAmount: Number(md?.totalAmount || 0),
-              count: Number(md?.count || withdrawals.length || 0),
-              withdrawals,
-            };
-          },
-        );
-        const totalAmount = mids.reduce((sum, m) => sum + m.totalAmount, 0);
-        const provider: ProviderRow = {
-          type: typeKey,
-          withdrewalProviderName: providerName,
-          totalAmount,
-          mids,
-        };
-        if (!groupedByType[typeKey]) {
-          groupedByType[typeKey] = { type: typeKey, providers: [] };
-        }
-        groupedByType[typeKey].providers.push(provider);
-      },
-    );
-  });
-
-  return Object.values(groupedByType);
+function providerMids(provider: WithdrawalFundProviderRow | null | undefined): MidRow[] {
+  if (!provider) return [];
+  if (provider.mids?.length) return provider.mids;
+  return (provider.gatewayNames || []).flatMap((g) => g.mids || []);
 }
 
 function countEmpCodes(rows: WithdrawalDoc[]): { empCode: string; count: number }[] {
@@ -321,6 +284,7 @@ export function WithdrawalFundScreen() {
   const [chartAgentRows, setChartAgentRows] = useState<ChartCountRow[]>([]);
   const chartGenRef = useRef(0);
 
+
   const saveComment = useCallback(() => {
     const trimmed = commentText.trim();
     if (!trimmed) return;
@@ -337,7 +301,11 @@ export function WithdrawalFundScreen() {
     Alert.alert('Comment', 'Comment added successfully');
   }, [commentText, row]);
 
-  const types = useMemo(() => transformWithdrawData(grouped), [grouped]);
+  const types = useMemo(
+    () => transformWithdrawData(grouped, { flatMids: true }) as TypeGroup[],
+    [grouped],
+  );
+  const bankMatchSummary = useMemo(() => bankMatchSummaryFromTypes(types), [types]);
 
   const load = useCallback(async () => {
     const gen = ++genRef.current;
@@ -347,6 +315,7 @@ export function WithdrawalFundScreen() {
       const res = await secureApi<unknown>('withdrawalFund.report', {
         startDate: startDate || todayIST(),
         endDate: endDate || todayIST(),
+        includeBankMatch: true,
       });
       if (gen !== genRef.current) return;
       if (!res.ok) {
@@ -385,6 +354,7 @@ export function WithdrawalFundScreen() {
       const res = await secureApi<unknown>('withdrawalFund.report', {
         startDate: start,
         endDate: end,
+        includeBankMatch: true,
       });
       if (gen !== chartGenRef.current) return;
       if (!res.ok) {
@@ -427,10 +397,14 @@ export function WithdrawalFundScreen() {
       const gen = ++midGenRef.current;
       setMidLoading(true);
       try {
-        // Fetch each MID's latest report (desktop batches these in chunks of 10).
+        const mids = providerMids(provider);
+        // Skip latestReport when bankSheet already carries match counts.
         const results = await Promise.all(
-          provider.mids.map(async (m) => {
+          mids.map(async (m) => {
             if (midCache[m.mid]) return { mid: m.mid, payload: midCache[m.mid] };
+            if (hasWithdrawalFundBankSheet(m.bankSheet)) {
+              return { mid: m.mid, payload: {} as MidReportPayload };
+            }
             try {
               const res = await secureApi<unknown>('withdrawalFund.latestReport', {
                 mid: m.mid,
@@ -536,6 +510,25 @@ export function WithdrawalFundScreen() {
       },
       { key: 'dp_id', label: 'DP ID', width: 110, render: (r) => display(r.dp_id) },
       {
+        key: 'matchedReportId',
+        label: 'Matched Report Id',
+        width: 130,
+        render: (r) => display(r.matchedReportId),
+      },
+      {
+        key: 'matchStatus',
+        label: 'Match Status',
+        width: 100,
+        render: (r) => display(matchStatusOf(r) || '—'),
+      },
+      {
+        key: 'matchReason',
+        label: 'Reason',
+        width: 160,
+        render: (r) =>
+          matchStatusOf(r) === 'unmatched' ? display(matchReasonLabel(r) || '—') : '—',
+      },
+      {
         key: 'action',
         label: 'Action',
         width: 150,
@@ -546,6 +539,21 @@ export function WithdrawalFundScreen() {
             display(a.name),
             display(a.status),
             a.date ? istDateTime(a.date) : '',
+          ].filter((p) => p && p !== '—');
+          return parts.length ? parts.join(' · ') : '—';
+        },
+      },
+      {
+        key: 'lockBy',
+        label: 'Lock By',
+        width: 120,
+        render: (r) => {
+          const lockBy = r.lockBy;
+          if (!lockBy) return '—';
+          if (typeof lockBy === 'string') return display(lockBy);
+          const parts = [
+            display(lockBy.name),
+            lockBy.date ? istDateTime(lockBy.date) : '',
           ].filter((p) => p && p !== '—');
           return parts.length ? parts.join(' · ') : '—';
         },
@@ -599,6 +607,15 @@ export function WithdrawalFundScreen() {
       }));
   }, [row, wdColumns]);
 
+  const openSheetUpload = useCallback((gateway: string, mid: string) => {
+    // Native document picker is NOT in the current binary — importing it hard-crashes.
+    // Keep CTA visible; upload stays on desktop until a native rebuild ships ExpoDocumentPicker.
+    Alert.alert(
+      'Upload Sheet',
+      `Sheet upload for ${mid} (${gateway || 'gateway'}) is available on desktop for now.\n\nMobile upload needs a new app install with document picker.`,
+    );
+  }, []);
+
   // ---------- Providers view ----------
   if (view === 'providers' && drillType) {
     return (
@@ -615,11 +632,11 @@ export function WithdrawalFundScreen() {
           {startDate} → {endDate} · {drillType.providers.length} providers
         </Text>
         {drillType.providers.length === 0 ? <Text style={styles.hint}>No providers</Text> : null}
-        <View style={styles.list}>
+        <View style={styles.listStack}>
           {drillType.providers.map((r, index) => (
             <TouchableOpacity
               key={`${r.withdrewalProviderName}-${index}`}
-              style={styles.card}
+              style={[styles.card, styles.cardGap]}
               activeOpacity={0.75}
               onPress={() => openProvider(r)}
             >
@@ -631,7 +648,7 @@ export function WithdrawalFundScreen() {
               </View>
               <View style={styles.cardSplitRow}>
                 <Text style={styles.cardSplitLeft}>Amount: {formatAmount(r.totalAmount)}</Text>
-                <Text style={styles.cardSplitRight}>MIDs: {r.mids.length}</Text>
+                <Text style={styles.cardSplitRight}>MIDs: {providerMids(r).length}</Text>
               </View>
               <Text style={styles.cardHint}>Tap card to see MIDs</Text>
             </TouchableOpacity>
@@ -661,56 +678,92 @@ export function WithdrawalFundScreen() {
         </TouchableOpacity>
         <Text style={styles.title}>{display(drillProvider.withdrewalProviderName)}</Text>
         <Text style={styles.sub}>
-          {startDate} → {endDate} · {drillProvider.mids.length} MIDs
+          {startDate} → {endDate} · {providerMids(drillProvider).length} MIDs
           {midLoading ? ' · loading sheet comparison…' : ''}
         </Text>
-        {drillProvider.mids.length === 0 && !midLoading ? (
+        {providerMids(drillProvider).length === 0 && !midLoading ? (
           <Text style={styles.hint}>No MIDs</Text>
         ) : null}
-        <View style={styles.list}>
-          {drillProvider.mids.map((m, index) => (
-            <TouchableOpacity
-              key={`${m.mid}-${index}`}
-              style={styles.card}
-              activeOpacity={0.75}
-              onPress={() => {
-                const payload = midCache[m.mid];
-                const s = payload?.summary;
-                setBucketBackView('mids');
-                openBucket({
-                  title: `${m.mid} — Refunds`,
-                  rows: m.withdrawals,
-                  totalAmount: m.totalAmount,
-                  count: m.withdrawals?.length || m.count || 0,
-                });
-                setMidSummary(
-                  s
-                    ? {
-                        mid: String(m.mid),
-                        payload: payload as MidReportPayload,
-                        matched: Number(s.bothInSheetAndDbCount ?? 0),
-                        dbNotSheet: Number(s.dbButNotInSheetCount ?? 0),
-                        sheetNotDb: Number(s.sheetButNotInDbCount ?? 0),
-                      }
-                    : null,
-                );
-              }}
-            >
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardIndex}>#{index + 1}</Text>
-                <Text style={styles.cardTitle} numberOfLines={1}>
-                  {display(m.mid)}
-                </Text>
-              </View>
-              <View style={styles.cardSplitRow}>
-                <Text style={styles.cardSplitLeft}>Amount: {formatAmount(m.totalAmount)}</Text>
-                <Text style={styles.cardSplitRight}>
-                  Count: {m.withdrawals?.length || m.count || 0}
-                </Text>
-              </View>
-              <Text style={styles.cardHint}>Tap card for withdrawals</Text>
-            </TouchableOpacity>
-          ))}
+        <View style={styles.listStack}>
+          {providerMids(drillProvider).map((m, index) => {
+            const payload = midCache[m.mid];
+            const midStats = statsOfWithdrawalFundMid(m, payload?.summary);
+            const handledBy = formatWithdrawalFundHandledBy(peopleFromWithdrawalFundMid(m));
+            const lastSheet = formatWithdrawalFundUploadAt(m.bankSheet?.latestUploadAt);
+            const useBank = hasWithdrawalFundBankSheet(m.bankSheet);
+            return (
+              <TouchableOpacity
+                key={`${m.mid}-${index}`}
+                style={[styles.card, styles.cardGap]}
+                activeOpacity={0.75}
+                onPress={() => {
+                  setBucketBackView('mids');
+                  openBucket({
+                    title: `${m.mid} — Refunds`,
+                    rows: m.withdrawals as WithdrawalDoc[],
+                    totalAmount: m.totalAmount,
+                    count: m.withdrawals?.length || m.count || 0,
+                  });
+                  setMidSummary({
+                    mid: String(m.mid),
+                    providerName: drillProvider.withdrewalProviderName,
+                    payload: (payload || {}) as MidReportPayload,
+                    matched: midStats.matched,
+                    dbNotSheet: midStats.dbNotInSheet,
+                    sheetNotDb: midStats.sheetNotInDb,
+                    bankSheet: m.bankSheet,
+                    useBankSheet: useBank,
+                    allDocs: (m.withdrawals || []) as WithdrawalDoc[],
+                  });
+                }}
+              >
+                <View style={styles.cardHeader}>
+                  <Text style={styles.cardIndex}>#{index + 1}</Text>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {display(m.mid)}
+                  </Text>
+                </View>
+                <View style={styles.kvRow}>
+                  <Text style={styles.kvLabel}>Amount</Text>
+                  <Text style={styles.kvValue}>{formatAmount(m.totalAmount)}</Text>
+                </View>
+                <View style={styles.kvRow}>
+                  <Text style={styles.kvLabel}>Count</Text>
+                  <Text style={styles.kvValue}>{midStats.count}</Text>
+                </View>
+                <View style={styles.kvRow}>
+                  <Text style={styles.kvLabel}>Handled by</Text>
+                  <Text style={styles.kvValue} numberOfLines={2}>
+                    {handledBy}
+                  </Text>
+                </View>
+                <View style={styles.kvRow}>
+                  <Text style={styles.kvLabel}>Matched</Text>
+                  <Text style={styles.kvValue}>{midStats.matched}</Text>
+                </View>
+                <View style={styles.kvRow}>
+                  <Text style={styles.kvLabel}>Unmatched</Text>
+                  <Text style={styles.kvValue}>{midStats.dbNotInSheet}</Text>
+                </View>
+                {lastSheet ? (
+                  <View style={styles.kvRow}>
+                    <Text style={styles.kvLabel}>Last sheet</Text>
+                    <Text style={styles.kvValue} numberOfLines={2}>
+                      {lastSheet}
+                    </Text>
+                  </View>
+                ) : null}
+                <TouchableOpacity
+                  style={styles.uploadBtn}
+                  activeOpacity={0.85}
+                  onPress={() => openSheetUpload(drillProvider.withdrewalProviderName, m.mid)}
+                >
+                  <Text style={styles.uploadBtnText}>Upload Sheet</Text>
+                </TouchableOpacity>
+                <Text style={styles.cardHint}>Tap card for withdrawals</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </ScrollView>
     );
@@ -719,7 +772,7 @@ export function WithdrawalFundScreen() {
   // ---------- Withdrawal-doc list view ----------
   if (view === 'withdrawals' && bucket) {
     const bucketHeader = (
-      <>
+      <View style={styles.detailsHeaderBottom}>
         <TouchableOpacity
           onPress={() => {
             setBucket(null);
@@ -748,42 +801,80 @@ export function WithdrawalFundScreen() {
         </View>
 
         {midSummary ? (
-          <View style={styles.chipsRow}>
+          <>
+            <View style={styles.chipsRow}>
+              <TouchableOpacity
+                style={[styles.chip, styles.chipMatched]}
+                onPress={() => {
+                  if (midSummary.useBankSheet) {
+                    openMatchFilter(
+                      midSummary.allDocs || bucket.rows,
+                      'matched',
+                      'Matched Records',
+                    );
+                    return;
+                  }
+                  openFilteredRecord(midSummary.payload, 'bothInSheetAndDb', 'Matched Records');
+                }}
+              >
+                <Text style={styles.chipText}>Matched ({midSummary.matched})</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.chip, styles.chipWarn]}
+                onPress={() => {
+                  if (midSummary.useBankSheet) {
+                    openMatchFilter(
+                      midSummary.allDocs || bucket.rows,
+                      'unmatched',
+                      'Unmatched vs last sheet',
+                    );
+                    return;
+                  }
+                  openFilteredRecord(
+                    midSummary.payload,
+                    'dbButNotInSheet',
+                    'In System, not in Statement',
+                  );
+                }}
+              >
+                <Text style={styles.chipText}>
+                  {midSummary.useBankSheet
+                    ? `Unmatched (${midSummary.dbNotSheet})`
+                    : `In system not in sheet (${midSummary.dbNotSheet})`}
+                </Text>
+              </TouchableOpacity>
+              {!midSummary.useBankSheet ? (
+                <TouchableOpacity
+                  style={[styles.chip, styles.chipDanger]}
+                  onPress={() =>
+                    openFilteredRecord(
+                      midSummary.payload,
+                      'sheetButNotInDb',
+                      'In Statement, not in System',
+                    )
+                  }
+                >
+                  <Text style={styles.chipText}>
+                    In sheet not in system ({midSummary.sheetNotDb})
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
             <TouchableOpacity
-              style={[styles.chip, styles.chipMatched]}
+              style={styles.uploadBtnWide}
+              activeOpacity={0.85}
               onPress={() =>
-                openFilteredRecord(midSummary.payload, 'bothInSheetAndDb', 'Matched Records')
-              }
-            >
-              <Text style={styles.chipText}>Matched ({midSummary.matched})</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.chip, styles.chipWarn]}
-              onPress={() =>
-                openFilteredRecord(
-                  midSummary.payload,
-                  'dbButNotInSheet',
-                  'In System, not in Statement',
+                openSheetUpload(
+                  midSummary.providerName || drillProvider?.withdrewalProviderName || '',
+                  midSummary.mid,
                 )
               }
             >
-              <Text style={styles.chipText}>In system not in sheet ({midSummary.dbNotSheet})</Text>
+              <Text style={styles.uploadBtnText}>Upload Sheet</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.chip, styles.chipDanger]}
-              onPress={() =>
-                openFilteredRecord(
-                  midSummary.payload,
-                  'sheetButNotInDb',
-                  'In Statement, not in System',
-                )
-              }
-            >
-              <Text style={styles.chipText}>In sheet not in system ({midSummary.sheetNotDb})</Text>
-            </TouchableOpacity>
-          </View>
+          </>
         ) : null}
-      </>
+      </View>
     );
 
     return (
@@ -803,6 +894,7 @@ export function WithdrawalFundScreen() {
               onPress={() => setRow(r)}
             />
           )}
+          ItemSeparatorComponent={CardSeparator}
           listHeader={bucketHeader}
           emptyMessage="No withdrawals found"
         />
@@ -863,11 +955,12 @@ export function WithdrawalFundScreen() {
 
   // ---------- Main report view ----------
   const mainHeader = (
-    <>
+    <View style={styles.mainHeaderBottom}>
       <Text style={styles.title}>{toDisplayText('Refund Fund')}</Text>
       <Text style={styles.sub}>
         {startDate} → {endDate} · Total Amount: {formatAmount(totalAmount)}
       </Text>
+      {bankMatchSummary ? <Text style={styles.bankMatchSummary}>{bankMatchSummary}</Text> : null}
 
       {canViewChart ? (
         <TouchableOpacity
@@ -930,7 +1023,7 @@ export function WithdrawalFundScreen() {
           </View>
         </View>
       ) : null}
-    </>
+    </View>
   );
 
   return (
@@ -950,6 +1043,7 @@ export function WithdrawalFundScreen() {
             }}
           />
         )}
+        ItemSeparatorComponent={CardSeparator}
         listHeader={mainHeader}
         loading={loading}
         emptyMessage="No withdrawal fund data for this date range"
@@ -991,6 +1085,18 @@ export function WithdrawalFundScreen() {
     setRow(null);
     setView('withdrawals');
   }
+
+  function openMatchFilter(
+    source: WithdrawalDoc[],
+    filter: 'matched' | 'unmatched',
+    title: string,
+  ) {
+    const rows = filterWithdrawalsByMatchStatus(source, filter) as WithdrawalDoc[];
+    setBucketBackView('mids');
+    setBucket({ title, rows, count: rows.length });
+    setRow(null);
+    setView('withdrawals');
+  }
 }
 
 type WithdrawalFundTypeCardProps = {
@@ -1005,7 +1111,7 @@ const WithdrawalFundTypeCard = memo(function WithdrawalFundTypeCard({
   onPress,
 }: WithdrawalFundTypeCardProps) {
   return (
-    <TouchableOpacity style={styles.card} activeOpacity={0.75} onPress={onPress}>
+    <TouchableOpacity style={[styles.card, styles.cardGap]} activeOpacity={0.75} onPress={onPress}>
       <View style={styles.cardHeader}>
         <Text style={styles.cardIndex}>#{index + 1}</Text>
         <Text style={styles.cardTitle} numberOfLines={1}>
@@ -1040,39 +1146,60 @@ const WithdrawalFundDocCard = memo(function WithdrawalFundDocCard({
     : r.mobile || r.userMobile
       ? '**********'
       : '—';
+  const tone = matchToneOf(r);
+  const matchStatus = matchStatusOf(r);
+  const appCode = appCodeForName(r.clientName);
   return (
-    <TouchableOpacity style={styles.card} activeOpacity={0.75} onPress={onPress}>
+    <TouchableOpacity
+      style={[
+        styles.card,
+        styles.cardGap,
+        tone === 'matched' && styles.cardMatched,
+        tone === 'unmatched' && styles.cardUnmatched,
+      ]}
+      activeOpacity={0.75}
+      onPress={onPress}
+    >
       <View style={styles.cardHeader}>
         <Text style={styles.cardIndex}>#{index + 1}</Text>
         <Text style={styles.cardTitle} numberOfLines={1}>
           {holder}
         </Text>
+        {matchStatus ? (
+          <Text
+            style={[
+              styles.matchBadge,
+              tone === 'matched' && styles.matchBadgeOk,
+              tone === 'unmatched' && styles.matchBadgeBad,
+            ]}
+          >
+            {matchStatus}
+          </Text>
+        ) : null}
       </View>
-      <View style={styles.cardRow}>
-        <Text style={styles.cardLabel}>Amount</Text>
-        <Text style={styles.cardValue}>{formatAmount(r.amount ?? 0)}</Text>
+      <View style={styles.kvRow}>
+        <Text style={styles.kvLabel}>Amount</Text>
+        <Text style={styles.kvValue}>{formatAmount(r.amount ?? 0)}</Text>
       </View>
-      <View style={styles.cardSplitRow}>
-        <Text style={styles.cardSplitLeft} numberOfLines={1}>
-          Emp Code: {display(r.empCode)}
-        </Text>
-        <Text style={styles.cardSplitRight} numberOfLines={1}>
-          Status: {display(r.status)}
-        </Text>
+      <View style={styles.kvRow}>
+        <Text style={styles.kvLabel}>Emp Code</Text>
+        <Text style={styles.kvValue}>{display(r.empCode)}</Text>
       </View>
-      <View style={styles.cardSplitRow}>
-        <Text style={styles.cardSplitLeft} numberOfLines={1}>
-          App Code: {appCodeForName(r.clientName)}
-        </Text>
-        <Text style={styles.cardSplitRight} numberOfLines={1}>
-          Mobile: {mobile}
-        </Text>
+      {appCode && appCode !== '—' && appCode !== '-' ? (
+        <View style={styles.kvRow}>
+          <Text style={styles.kvLabel}>App Code</Text>
+          <Text style={styles.kvValue}>{appCode}</Text>
+        </View>
+      ) : null}
+      <View style={styles.kvRow}>
+        <Text style={styles.kvLabel}>Mobile</Text>
+        <Text style={styles.kvValue}>{mobile}</Text>
       </View>
-      <View style={styles.cardRow}>
-        <Text style={styles.cardLabel}>Date</Text>
-        <Text style={styles.cardValue}>{dt(r.updatedOn ?? r.createdOn)}</Text>
+      <View style={styles.kvRow}>
+        <Text style={styles.kvLabel}>Date</Text>
+        <Text style={styles.kvValue}>{dt(r.updatedOn ?? r.createdOn)}</Text>
       </View>
-      <Text style={styles.cardHint}>Tap card for details & actions</Text>
+      <Text style={styles.cardHint}>Tap for details</Text>
     </TouchableOpacity>
   );
 });

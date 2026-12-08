@@ -3,6 +3,7 @@ import {
   Alert,
   Modal,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -27,7 +28,13 @@ import { colors, spacing } from '../../../theme';
 import { todayIST } from '../../../utils/dates';
 import { useGtelCallerDashboard } from './callerDashboard/useGtelCallerDashboard';
 import { NaradAskModal } from './callerDashboard/NaradAskModal';
-import { getSessionUser, hasPermission, Permissions } from '../../../auth/permissions';
+import {
+  getSessionUser,
+  hasPermission,
+  isCallerRole,
+  Permissions,
+} from '../../../auth/permissions';
+import { CALLER_ROLE_IDS } from '@astro/shared';
 
 
 
@@ -165,13 +172,19 @@ export function CallerDashboardScreen() {
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
   const [empCode, setEmpCode] = useState(routeEmp);
+  /** When true, /dialer/caller-dashboard is called with isBot: true (else false). */
+  const [isBot, setIsBot] = useState(params.isBot === true || params.isBot === 'true');
   const [filtersExpanded, setFiltersExpanded] = useState(true);
   const [dispRow, setDispRow] = useState<GtelCallerDashRow | null>(null);
   const [naradAskOpen, setNaradAskOpen] = useState(false);
-  const canShowAskAiBtn = hasPermission(Permissions.show_ask_ai_btn, getSessionUser());
+  const sessionUser = getSessionUser();
+  const canShowAskAiBtn = hasPermission(Permissions.show_ask_ai_btn, sessionUser);
+  const roleId = String(sessionUser?.Role_ID || '');
+  const canShowBreakReports =
+    !(CALLER_ROLE_IDS.has(roleId) || isCallerRole(sessionUser));
 
   const { canAccess, lockEmpCode, loginEmpCode, cards, callers, loading, error, refresh } =
-    useGtelCallerDashboard({ from, to, empCode });
+    useGtelCallerDashboard({ from, to, empCode, isBot });
 
   useEffect(() => {
     if (!lockEmpCode || !loginEmpCode) return;
@@ -193,6 +206,7 @@ export function CallerDashboardScreen() {
     setFrom(today);
     setTo(today);
     setEmpCode(lockEmpCode ? loginEmpCode : '');
+    setIsBot(false);
   }, [lockEmpCode, loginEmpCode]);
 
   const openDisposition = useCallback((row: GtelCallerDashRow) => {
@@ -244,23 +258,47 @@ export function CallerDashboardScreen() {
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <Text style={[styles.title, { flex: 1 }]}>Caller Dashboard</Text>
-        {canShowAskAiBtn ? (
-          <TouchableOpacity
-            style={{
-              backgroundColor: colors.primary,
-              borderRadius: 8,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}
-            onPress={() => setNaradAskOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Ask AI"
-          >
-            <Text style={{ color: colors.primaryForeground, fontWeight: '800', fontSize: 12 }}>
-              Ask AI
-            </Text>
-          </TouchableOpacity>
-        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
+          {canShowBreakReports ? (
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#6a1b9a',
+                borderRadius: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+              }}
+              onPress={() =>
+                navigation.navigate('/gtel-break-reports', {
+                  tab: 'history',
+                  from,
+                  to,
+                  empCode: lockEmpCode ? undefined : empCode,
+                })
+              }
+            >
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>
+                Break History
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {canShowAskAiBtn ? (
+            <TouchableOpacity
+              style={{
+                backgroundColor: colors.primary,
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+              }}
+              onPress={() => setNaradAskOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Ask AI"
+            >
+              <Text style={{ color: colors.primaryForeground, fontWeight: '800', fontSize: 12 }}>
+                Ask AI
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
       <Text style={styles.sub}>Caller-wise Gtel call metrics for the selected date range.</Text>
 
@@ -299,6 +337,16 @@ export function CallerDashboardScreen() {
           placeholderTextColor={colors.muted}
           autoCapitalize="characters"
         />
+        <View style={styles.isBotRow}>
+          <Text style={[styles.fieldLabel, { marginTop: 0 }]}>Is Bot</Text>
+          <Switch
+            value={isBot}
+            disabled={loading}
+            onValueChange={setIsBot}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.surface}
+          />
+        </View>
       </DetailFilterBar>
 
       {error ? (

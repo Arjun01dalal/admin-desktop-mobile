@@ -1,8 +1,9 @@
 /** List header: hero, CX summary, status cards, filters. */
 import React from 'react';
-import { Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import {
+  BREAK_BLOCK_MESSAGE,
   GTEL_STATUS_FILTER_CARDS,
   GTEL_VERTICAL_LABELS,
   type GtelFilters,
@@ -13,6 +14,7 @@ import { type CxQuickFilter, GTEL_PAGE_SIZE_OPTIONS, gtelStatusCardTone } from '
 import { DetailFilterBar } from '../DetailFilterBar';
 import { colors } from '../../../../theme';
 import { styles } from './styles';
+import { CallerBreakPanel } from './CallerBreakPanel';
 
 type StatusCard = { key: Exclude<GtelStatusFilter, ''>; label: string; value: number };
 
@@ -27,6 +29,8 @@ type Props = {
   canShowGtelDashboard: boolean;
   canShowC2c: boolean;
   canShowMobile: boolean;
+  isCaller?: boolean;
+  onBreak?: boolean;
   shouldLockEmpCode: boolean;
   loginEmpCode: string;
   navigation: { navigate: (n: string, p?: object) => void; getParent?: () => { navigate: (n: string, p?: object) => void } | undefined };
@@ -61,7 +65,7 @@ type Props = {
 export function GtelCallsListHeader(p: Props) {
   const {
     hideHeroActions, routeEmp, routeFrom, routeTo, applied, draft, setDraft,
-    canShowGtelDashboard, canShowC2c, canShowMobile, shouldLockEmpCode, loginEmpCode,
+    canShowGtelDashboard, canShowC2c, canShowMobile, isCaller, onBreak, shouldLockEmpCode, loginEmpCode,
     navigation, setCallStartOpen, setManualPhone, setManualUsers, setManualOpen,
     cxCounts, cxQuickFilter, setCxQuickFilter, setPage, filteredSourceLen, allCallsLen,
     statusFilter, setStatusFilter, statusCards, toggleStatusFilter, total,
@@ -114,26 +118,44 @@ export function GtelCallsListHeader(p: Props) {
             {canShowC2c ? (
               <>
                 <TouchableOpacity
-                  style={styles.manualCallBtn}
-                  onPress={() => setCallStartOpen(true)}
+                  style={[styles.manualCallBtn, onBreak ? { opacity: 0.55 } : null]}
+                  disabled={onBreak}
+                  onPress={() => {
+                    if (onBreak) {
+                      Alert.alert('On Break', BREAK_BLOCK_MESSAGE);
+                      return;
+                    }
+                    setCallStartOpen(true);
+                  }}
                 >
-                  <Text style={styles.manualCallBtnText}>Call Start</Text>
+                  <Text style={styles.manualCallBtnText}>
+                    {onBreak ? 'On Break' : 'Call Start'}
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.manualCallBtn}
+                  style={[styles.manualCallBtn, onBreak ? { opacity: 0.55 } : null]}
+                  disabled={onBreak}
                   onPress={() => {
+                    if (onBreak) {
+                      Alert.alert('On Break', BREAK_BLOCK_MESSAGE);
+                      return;
+                    }
                     setManualPhone('');
                     setManualUsers([]);
                     setManualOpen(true);
                   }}
                 >
-                  <Text style={styles.manualCallBtnText}>Call</Text>
+                  <Text style={styles.manualCallBtnText}>{onBreak ? 'On Break' : 'Call'}</Text>
                 </TouchableOpacity>
               </>
             ) : null}
           </View>
         ) : null}
       </View>
+
+      {isCaller && !hideHeroActions ? (
+        <CallerBreakPanel lockedEmpCode={shouldLockEmpCode ? loginEmpCode : ''} />
+      ) : null}
 
       {hideHeroActions && cxCounts ? (
         <View style={styles.cxSummaryWrap}>

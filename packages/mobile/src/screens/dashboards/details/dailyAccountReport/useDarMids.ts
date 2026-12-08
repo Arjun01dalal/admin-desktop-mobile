@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { omitEmpty } from '@astro/shared/dailyAccountReport';
+import {
+  chargeFormFromInfo,
+  omitEmpty,
+  planMidChargeSync,
+  type MidChargeInfo,
+} from '@astro/shared/dailyAccountReport';
 
 import { EMPTY_MID_FORM, type MidFormState, type TabKey, type UpdatedBy } from './types';
 import {
@@ -9,10 +14,37 @@ import {
   darApiErrorMessage,
   fetchBankAccounts,
   fetchMids,
+  setMidCharge,
   updateMid,
   type BankAccount,
   type MidRecord,
 } from './api';
+
+async function syncMidCharges(input: {
+  midId: string;
+  gst: { applicable: boolean; percentage: string };
+  commission: { applicable: boolean; percentage: string };
+  updatedBy: UpdatedBy;
+  previous?: { gst: MidChargeInfo | null; commission: MidChargeInfo | null };
+}) {
+  const ops = planMidChargeSync({
+    gst: input.gst,
+    commission: input.commission,
+    previous: input.previous,
+  });
+  if (!ops.length) return;
+  await Promise.all(
+    ops.map((op) =>
+      setMidCharge({
+        midId: input.midId,
+        kind: op.kind,
+        applicable: op.applicable,
+        ...(op.applicable ? { percentage: op.percentage } : {}),
+        updatedBy: input.updatedBy,
+      }),
+    ),
+  );
+}
 
 type Args = {
   enabled: boolean;
@@ -66,6 +98,8 @@ export function useDarMids({ enabled, tab, updatedBy, onMidCount, onBankCount }:
   };
 
   const openMidEdit = (row: MidRecord) => {
+    const gstFields = chargeFormFromInfo(row.gst);
+    const commissionFields = chargeFormFromInfo(row.commission);
     setMidForm({
       _id: row._id,
       mid: row.mid,
@@ -75,6 +109,10 @@ export function useDarMids({ enabled, tab, updatedBy, onMidCount, onBankCount }:
       bankAccountId: row.bankAccountId,
       source: row.source || 'manual',
       status: row.status || 'active',
+      gstApplicable: gstFields.applicable,
+      gstPercentage: gstFields.percentage,
+      commissionApplicable: commissionFields.applicable,
+      commissionPercentage: commissionFields.percentage,
     });
     setMidModal(true);
   };
@@ -98,13 +136,39 @@ export function useDarMids({ enabled, tab, updatedBy, onMidCount, onBankCount }:
     };
     setMidSaving(true);
     try {
+      let midId = midForm._id || '';
       if (midForm._id) {
         await updateMid({ ...body, _id: midForm._id, status: midForm.status || 'active' });
       } else {
         await createMid(
           omitEmpty({ ...body, mid: midForm.mid.trim(), status: midForm.status || 'active' }),
         );
+        try {
+          const matched = await fetchMids({ page: 1, limit: 20, search: midForm.mid.trim() });
+          midId = matched.items.find((row) => row.mid === midForm.mid.trim())?._id || '';
+        } catch {
+          midId = '';
+        }
       }
+
+      if (midId) {
+        try {
+          const previousRow = midForm._id ? mids.find((row) => row._id === midForm._id) : undefined;
+          await syncMidCharges({
+            midId,
+            gst: { applicable: midForm.gstApplicable, percentage: midForm.gstPercentage },
+            commission: { applicable: midForm.commissionApplicable, percentage: midForm.commissionPercentage },
+            updatedBy,
+            previous: previousRow ? { gst: previousRow.gst, commission: previousRow.commission } : undefined,
+          });
+        } catch (chargeError) {
+          Alert.alert(
+            'MID saved',
+            chargeError instanceof Error ? chargeError.message : darApiErrorMessage(chargeError, 'Charges failed to save'),
+          );
+        }
+      }
+
       setMidModal(false);
       await loadMids();
     } catch (error) {

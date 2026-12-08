@@ -31,9 +31,7 @@ export const EXTRA_MID = 'CashDeposit';
 /** Desktop parity: fixed gateway list used in the Manual Approved / QR popups. */
 export const GATEWAY_OPTIONS: { value: string; label: string }[] = [
   { value: 'Manual', label: 'Manual' },
-  { value: 'bramhadev', label: 'Bramhadev' },
   { value: 'jk Bank', label: 'J&K Bank' },
-  { value: 'personal', label: 'Personal' },
   { value: 'kotak', label: 'Kotak' },
   { value: 'OFS-HDFC', label: 'OFS-HDFC' },
   { value: 'OFS-AXIS', label: 'OFS-AXIS' },
@@ -48,3 +46,16 @@ export const GATEWAY_OPTIONS: { value: string; label: string }[] = [
 ];
 
 export const TERMINAL_STATUSES = new Set(['Approved', 'Rejected', 'Reverse', 'Cancel', 'Failed']);
+
+/** Desktop / admin parity: fixed delay-reason list for View_Delay_Reason. */
+export const DELAY_REASONS = [
+  'delayed due to High ratio winning',
+  'Tikit raised to the provider',
+  'Withdrawal is delayed due to down payment gateways',
+  'Withdrawal delayed due to suspicious activity',
+  'withdraw request without playing',
+  'multiple withdrawal will be given one by one',
+  'withdrawal is on hold  due to high loss PNL',
+  'waiting for the boss  reply',
+  'Suspicious Chargeback Possibility',
+] as const;

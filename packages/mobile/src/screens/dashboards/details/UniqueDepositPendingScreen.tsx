@@ -536,7 +536,7 @@ export function UniqueDepositPendingScreen() {
       UserName: row.userName || '',
       AppCode: appCodeForName(row.clientName),
       DPId: row.userId || '',
-      Mobile: row.userMobile || row.mobile || '',
+      Mobile: canShowMobile ? row.userMobile || row.mobile || '' : '**********',
       Amount: row.amount ?? '',
       State: row.userState || row.state || '',
       City: row.userCity || row.city || '',
@@ -549,7 +549,7 @@ export function UniqueDepositPendingScreen() {
       ...(canShowEmpCode ? { EmpCode: row.empCode || '' } : {}),
     }));
     return shareCsvFile(`unique_pending_data_${Date.now()}.csv`, toCsv(exportRows));
-  }, [displayRows, canShowEmpCode]);
+  }, [displayRows, canShowEmpCode, canShowMobile]);
 
   const openUserReport = useCallback(
     (row: UniquePendingRow) => {

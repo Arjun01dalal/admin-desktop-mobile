@@ -1,17 +1,28 @@
 import {
+  buildCreatePaymentEntryPayload,
   listAllotments,
   listBankAccounts,
   listDaySheet,
+  listMidCharges as listMidChargesFromPayload,
   listMids,
   normalizeDailyBalance,
+  normalizeMidLedger,
   parseSubAdminOptions,
   parseSubAdminsFromByRole,
+  validatePaymentImageFile,
   type BankAccount,
+  type CreatePaymentEntryFields,
   type DailyBalanceRow,
   type DarSubAdminOption,
   type DaySheetItem,
   type ListResult,
   type MidAllotment,
+  type MidChargeHistoryItem,
+  type MidChargeInfo,
+  type MidChargeKind,
+  type MidChargePaymentStatus,
+  type MidLedger,
+  type MidLedgerQuery,
   type MidRecord,
   type UpdatedBy,
 } from '@astro/shared/dailyAccountReport';
@@ -24,6 +35,11 @@ export type {
   DaySheetItem,
   ListResult,
   MidAllotment,
+  MidChargeHistoryItem,
+  MidChargeInfo,
+  MidChargeKind,
+  MidChargePaymentStatus,
+  MidLedger,
   MidRecord,
   UpdatedBy,
 };
@@ -98,6 +114,66 @@ export async function updateMid(body: Record<string, unknown>) {
   const res = await secureApi('dailyAccountReport.mids.update', body);
   if (!res.ok) throwIfFailed(res.message, 'Failed to update MID');
   return res;
+}
+
+// ---------------------------------------------------------------------------
+// MID GST / commission charges
+// ---------------------------------------------------------------------------
+
+export type SetMidChargeInput = {
+  midId: string;
+  kind: MidChargeKind;
+  applicable: boolean;
+  percentage?: number | null;
+  updatedBy: UpdatedBy;
+};
+
+/** POST /midCharges — set GST or commission rate for a MID. */
+export async function setMidCharge(input: SetMidChargeInput) {
+  const body: Record<string, unknown> = {
+    midId: input.midId,
+    kind: input.kind,
+    applicable: Boolean(input.applicable),
+    updatedBy: input.updatedBy,
+  };
+  if (input.applicable && input.percentage != null) {
+    body.percentage = input.percentage;
+  }
+  const res = await secureApi('dailyAccountReport.midCharges.set', body);
+  if (!res.ok) throwIfFailed(res.message, 'Failed to save charge');
+  return res;
+}
+
+export type SetMidChargePaymentStatusInput = {
+  midId: string;
+  kind: MidChargeKind;
+  paymentStatus: MidChargePaymentStatus;
+  updatedBy: UpdatedBy;
+};
+
+/** POST /midCharges/payment-status — mark GST / commission paid or pending. */
+export async function setMidChargePaymentStatus(input: SetMidChargePaymentStatusInput) {
+  const res = await secureApi('dailyAccountReport.midCharges.paymentStatus', {
+    midId: input.midId,
+    kind: input.kind,
+    paymentStatus: input.paymentStatus,
+    updatedBy: input.updatedBy,
+  });
+  if (!res.ok) throwIfFailed(res.message, 'Failed to update payment status');
+  return res;
+}
+
+/** GET /midCharges — charge rate / payment history for a MID. */
+export async function listMidCharges(query: {
+  midId: string;
+  kind?: MidChargeKind;
+}): Promise<MidChargeHistoryItem[]> {
+  const res = await secureApi('dailyAccountReport.midCharges.list', {
+    midId: query.midId,
+    ...(query.kind ? { kind: query.kind } : {}),
+  });
+  if (!res.ok) throwIfFailed(res.message, 'Failed to load charge history');
+  return listMidChargesFromPayload(res.data);
 }
 
 export type AllotmentMutationBody = {
@@ -211,6 +287,53 @@ export async function correctDailyBalance(input: {
     userName: input.updatedBy.userName,
   });
   if (!res.ok) throwIfFailed(res.message, 'Failed to save balance');
+  return res;
+}
+
+export async function fetchMidLedger(
+  midIdOrQuery: string | MidLedgerQuery,
+  dateMaybe?: string,
+): Promise<MidLedger> {
+  const query: MidLedgerQuery =
+    typeof midIdOrQuery === 'string'
+      ? { midId: midIdOrQuery, date: String(dateMaybe || '') }
+      : midIdOrQuery;
+  const lockedMidId = String(query.midId || '').trim();
+  const lockedDate = String(query.date || '').trim();
+  const type = String(query.type || '').trim();
+  const category = String(query.category || '').trim();
+  if (!lockedMidId) throw new Error('midId is required');
+  if (!lockedDate) throw new Error('date is required');
+  const res = await secureApi('dailyAccountReport.entries.ledger', {
+    midId: lockedMidId,
+    date: lockedDate,
+    ...(type ? { type } : {}),
+    ...(category ? { category } : {}),
+  });
+  if (!res.ok) throwIfFailed(res.message, 'Failed to load ledger');
+  return normalizeMidLedger(res.data);
+}
+
+export type CreatePaymentEntryInput = CreatePaymentEntryFields & {
+  image?: BalanceImagePart | null;
+};
+
+export async function createPaymentEntry(input: CreatePaymentEntryInput) {
+  if (input.image) {
+    const validationError = validatePaymentImageFile({
+      type: input.image.type,
+      size: input.image.size || 1,
+    });
+    if (validationError) throw new Error(validationError);
+  }
+  const body = buildCreatePaymentEntryPayload(input);
+  const res = await secureApi('dailyAccountReport.entries.create', {
+    ...body,
+    ...(input.image
+      ? { imageUri: input.image.uri, imageName: input.image.name, imageMime: input.image.type }
+      : {}),
+  });
+  if (!res.ok) throwIfFailed(res.message, 'Failed to create payment entry');
   return res;
 }
 

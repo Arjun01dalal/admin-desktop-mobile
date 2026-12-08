@@ -57,7 +57,16 @@ export const styles = makeStyles({
   },
   chartBtnText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   backLink: { color: colors.primary, fontSize: 14, fontWeight: '600', marginBottom: spacing(2) },
-  agentWrap: { marginTop: spacing(3), gap: spacing(2) },
+  agentWrap: {
+    marginTop: spacing(3),
+    marginBottom: spacing(4),
+    gap: spacing(2),
+  },
+  /** Space under main report header before type/provider cards. */
+  mainHeaderBottom: {
+    marginBottom: spacing(4),
+    paddingBottom: spacing(1),
+  },
   rowLabel: { color: colors.muted, fontSize: 11, fontWeight: '600' },
   agentGrid: {
     flexDirection: 'row',
@@ -125,5 +134,107 @@ export const styles = makeStyles({
     fontWeight: '700',
     flexShrink: 0,
     textAlign: 'right',
+  },
+  cardMeta: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: spacing(0.5),
+  },
+  cardMatched: {
+    borderColor: 'rgba(22,163,74,0.35)',
+    backgroundColor: 'rgba(22,163,74,0.06)',
+  },
+  cardUnmatched: {
+    borderColor: 'rgba(220,38,38,0.28)',
+    backgroundColor: 'rgba(220,38,38,0.05)',
+  },
+  bankMatchSummary: {
+    color: '#81c784',
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: spacing(1),
+  },
+  kvRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing(2),
+    paddingVertical: 3,
+  },
+  kvLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '600',
+    width: 88,
+    flexShrink: 0,
+  },
+  kvValue: {
+    color: colors.foreground,
+    fontSize: 12,
+    fontWeight: '700',
+    flex: 1,
+    textAlign: 'right',
+  },
+  uploadBtn: {
+    marginTop: spacing(2),
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(1),
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: spacing(1.5),
+    paddingHorizontal: spacing(2.5),
+  },
+  uploadBtnWide: {
+    marginTop: spacing(2),
+    marginBottom: spacing(4),
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing(1.5),
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: spacing(2.5),
+    paddingHorizontal: spacing(3),
+  },
+  /** Space under details header (chips / upload) before first card. */
+  detailsHeaderBottom: {
+    marginBottom: spacing(4),
+  },
+  uploadBtnText: {
+    color: '#1a1200',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  matchBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    paddingHorizontal: spacing(1.5),
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    color: colors.muted,
+    backgroundColor: colors.surfaceAlt,
+  },
+  matchBadgeOk: {
+    color: '#166534',
+    backgroundColor: 'rgba(22,163,74,0.2)',
+  },
+  matchBadgeBad: {
+    color: '#991b1b',
+    backgroundColor: 'rgba(220,38,38,0.18)',
+  },
+  /** FlatList / stacked cards — margin alone is unreliable on some Android builds. */
+  cardGap: {
+    marginBottom: spacing(3),
+  },
+  cardSeparator: {
+    height: spacing(3),
+  },
+  listStack: {
+    marginTop: spacing(3),
   },
 });

@@ -20,8 +20,8 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { appCodeForName, CLIENT_NAMES, sanitizeGtelPhone } from '@astro/shared';
 import { secureApi } from '../../../api/client';
-import { CALLER_ROLE_IDS, RESP_SHOW_MOBILE, type CallerRow } from '../../../auth/callerRoles';
-import { getSessionUser, hasPermission } from '../../../auth/permissions';
+import { isPlainCallerRole, RESP_SHOW_MOBILE, type CallerRow } from '../../../auth/callerRoles';
+import { getRoleName, getSessionUser, hasPermission } from '../../../auth/permissions';
 import {
   canShowGtelC2c,
   GtelClick2CallModal,
@@ -179,7 +179,7 @@ export function CallerDepositListScreen() {
     extensionId?: string[] | string;
     serverId?: unknown;
   }>();
-  const isCaller = CALLER_ROLE_IDS.has(String(user?.Role_ID || ''));
+  const isCaller = isPlainCallerRole(user?.Role_ID, getRoleName(user));
   const canShowMobile = hasPermission(RESP_SHOW_MOBILE, getSessionUser());
   const canShowC2c = canShowGtelC2c(user);
   const [c2cTarget, setC2cTarget] = useState<GtelC2cTarget | null>(null);

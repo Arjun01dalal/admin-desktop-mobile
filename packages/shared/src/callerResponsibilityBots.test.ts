@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   automationBotCallsTotals,
+  automationBotCallsTotalsFromBots,
+  canShowAutomationBotCallCard,
+  canShowAutomationCallsSummary,
   displayedActiveBotUsersCount,
   filterActiveBotUsers,
   getUniquePendingDepositBotCount,
   visibleActiveBotSummary,
+  visibleAutomationBotCalls,
 } from './callerResponsibilityBots';
 import {
   buildDepositByEmpcodeOfficeBody,
@@ -47,6 +51,28 @@ describe('callerResponsibilityBots display math', () => {
         ],
       }),
     ).toEqual({ successful: 7, unsuccessful: 3, total: 10 });
+  });
+
+  it('filters automation call cards by role flags', () => {
+    const bots = [
+      { bot: 'yesterday_not_today', successful: 1, unsuccessful: 0, total: 1 },
+      { bot: 'retention', successful: 2, unsuccessful: 1, total: 3 },
+      { bot: 'unique_pending_deposit', successful: 4, unsuccessful: 0, total: 4 },
+      { bot: 'new_user', successful: 5, unsuccessful: 2, total: 7 },
+      { bot: 'unknown_bot', successful: 9, unsuccessful: 0, total: 9 },
+    ];
+    const flags = { ynt: true, retention: false, uniquePending: true, other: false };
+    expect(canShowAutomationCallsSummary(flags)).toBe(true);
+    expect(canShowAutomationBotCallCard('new_user', flags)).toBe(false);
+    expect(visibleAutomationBotCalls(bots, flags).map((b) => b.bot)).toEqual([
+      'yesterday_not_today',
+      'unique_pending_deposit',
+    ]);
+    expect(automationBotCallsTotalsFromBots(visibleAutomationBotCalls(bots, flags))).toEqual({
+      successful: 5,
+      unsuccessful: 0,
+      total: 5,
+    });
   });
 
   it('filters bot users by botType + previous activity date', () => {

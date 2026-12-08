@@ -24,8 +24,86 @@ export const CALLER_ROLE_IDS = new Set([
   '694c2f99a8b2fd753572f671',
 ]);
 
+/**
+ * Role name aliases for plain caller (when Role_ID unknown / new variants).
+ * Admin-panel-domains `CALLER_ROLE_NAMES` parity — includes caller_new_more_bot_record*.
+ */
+export const CALLER_ROLE_NAMES = new Set([
+  'caller',
+  'caller_new',
+  'caller_nonperforming',
+  'caller_non_performing',
+  'caller_unique_pending',
+  'caller_new_more_bot_record',
+  'caller_new_more_bot_records',
+  'caller_new_more_bot_recordis',
+]);
+
 /** Only this role's lists are auto-filtered by login empCode (admin-panel-domains). */
 export const EMPCODE_LIST_FILTER_ROLE_ID = '6864ced73cc84c862f86c17f';
+
+/** EmpCode-scoped caller roles (grows when a matching name is detected). */
+export const EMPCODE_LIST_FILTER_ROLE_IDS = new Set<string>([EMPCODE_LIST_FILTER_ROLE_ID]);
+
+export function normalizeCallerRoleKey(value: unknown): string {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .trim();
+}
+
+/** caller_new + caller_new_more_bot_record* family. */
+export function isCallerNewFamilyRoleKey(key: string): boolean {
+  const k = normalizeCallerRoleKey(key);
+  return (
+    k === 'caller_new' ||
+    k.startsWith('caller_new_more_bot_record') ||
+    k.includes('more_bot_record')
+  );
+}
+
+/** Plain caller role name (excludes caller_head*). */
+export function isCallerRoleNameKey(key: string): boolean {
+  const k = normalizeCallerRoleKey(key);
+  if (!k || k.startsWith('caller_head') || k.includes('callerhead')) return false;
+  if (CALLER_ROLE_NAMES.has(k)) return true;
+  return (
+    k.startsWith('caller_new') ||
+    k.startsWith('caller_unique') ||
+    k.includes('caller_non') ||
+    k.includes('more_bot_record') ||
+    k === 'caller'
+  );
+}
+
+/**
+ * Whether this Role_ID / role name should lock lists to login empCode
+ * (caller_new + caller_new_more_bot_record*).
+ */
+export function isEmpCodeScopedCallerRole(
+  roleId?: unknown,
+  roleName?: unknown,
+): boolean {
+  const id = String(roleId || '').trim();
+  if (id && EMPCODE_LIST_FILTER_ROLE_IDS.has(id)) return true;
+  const key = normalizeCallerRoleKey(roleName);
+  if (!isCallerNewFamilyRoleKey(key)) return false;
+  if (id) {
+    EMPCODE_LIST_FILTER_ROLE_IDS.add(id);
+    CALLER_ROLE_IDS.add(id);
+  }
+  return true;
+}
+
+/** True if Role_ID or role name is a plain caller (not caller head). */
+export function isPlainCallerRole(roleId?: unknown, roleName?: unknown): boolean {
+  const id = String(roleId || '').trim();
+  if (id && CALLER_HEAD_ROLE_IDS.has(id)) return false;
+  if (id && CALLER_ROLE_IDS.has(id)) return true;
+  if (isEmpCodeScopedCallerRole(id, roleName)) return true;
+  return isCallerRoleNameKey(normalizeCallerRoleKey(roleName));
+}
 
 export const FULL_ALLOTMENT_ROLE_IDS = new Set(['68c29196001c4b3d02b1aa32']);
 
@@ -36,11 +114,9 @@ export const BOT_MANAGEMENT_ROLE_ID = '6994bc5d38a4bf7ee841daa8';
 export const GTEL_ASSIGNED_CX_ROLE_IDS = new Set([BOT_MANAGEMENT_ROLE_ID]);
 
 export const OFFICE_LOCATIONS = [
-  'Ajman',
   'Dubai',
   'Nagpur',
   'Mysore',
-  'Georgia',
   'Nagpur/Dubai',
 ] as const;
 

@@ -13,6 +13,7 @@ import { VIP_CLIENT_NAMES } from '../../dashboards/constants';
 import type { DashboardFilters, DashboardMode, ProviderFilter } from '../../dashboards/types';
 import { useOpsDashboardData } from '../../dashboards/useOpsDashboardData';
 import { ActiveExchangePanel } from '../../dashboards/ui/ActiveExchangePanel';
+import { DepositEligibilityPnlPanel } from '../../dashboards/ui/DepositEligibilityPnlPanel';
 import { FilterBar } from '../../dashboards/ui/FilterBar';
 import { KpiGrid } from '../../dashboards/ui/KpiGrid';
 import { LudoDetailsModal, type LudoModalAction } from '../../dashboards/ui/LudoDetailsModal';
@@ -238,6 +239,8 @@ export function OpsDashboardScreen({ mode }: { mode: DashboardMode }) {
               onUpdated={() => void reloadActiveExchange()}
             />
           ) : null}
+
+          {mode === 'main' ? <DepositEligibilityPnlPanel /> : null}
 
           <KpiGrid
             items={kpiItems}

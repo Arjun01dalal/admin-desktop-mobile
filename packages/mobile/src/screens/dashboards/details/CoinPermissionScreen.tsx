@@ -34,7 +34,7 @@ import { useDeferredTimeout } from '../../../hooks/useDeferredTimeout';
 import { formatDisplayDate } from '../../../utils/dates';
 import { RowDetailSheet, type SheetAction, type SheetField } from './RowDetailSheet';
 import { styles } from './CoinPermissionScreen.styles';
-import { display } from '../../../utils/display';
+import { display, maskMobile } from '../../../utils/display';
 
 type Row = {
   _id: string;
@@ -60,6 +60,7 @@ export function CoinPermissionScreen({ onBack }: { onBack: () => void }) {
   const user = useMemo(() => getSessionUser(), []);
   // Same gate as the web panel's Coin Permission button (defensive re-check here).
   const canView = hasPermission('Add_Coin_Permission', user);
+  const canShowMobile = hasPermission('show_mobile', user);
   const canAddApps = EDIT_APPS_ADD_ROLE_IDS.has(String(user?.Role_ID || ''));
 
   const [page, setPage] = useState(1);
@@ -342,7 +343,12 @@ export function CoinPermissionScreen({ onBack }: { onBack: () => void }) {
         render: (_r, i) => String((page - 1) * pageSize + i + 1),
       },
       { key: 'name', label: 'Name', width: 140, render: (r) => display(r.name) },
-      { key: 'mobile', label: 'Mobile No', width: 120, render: (r) => display(r.mobile) },
+      {
+        key: 'mobile',
+        label: 'Mobile No',
+        width: 120,
+        render: (r) => maskMobile(r.mobile, canShowMobile),
+      },
       {
         key: 'coinLimit',
         label: 'Coins Limit',
@@ -389,7 +395,7 @@ export function CoinPermissionScreen({ onBack }: { onBack: () => void }) {
         render: (r) => (r.allotedApps && r.allotedApps.length > 0 ? r.allotedApps.join(', ') : '—'),
       },
     ],
-    [page, pageSize],
+    [page, pageSize, canShowMobile],
   );
 
   const sheetFields = useMemo<SheetField[]>(() => {
@@ -494,10 +500,11 @@ export function CoinPermissionScreen({ onBack }: { onBack: () => void }) {
         index={index}
         page={page}
         pageSize={pageSize}
+        canShowMobile={canShowMobile}
         onPress={() => setSheetRow(row)}
       />
     ),
-    [page, pageSize],
+    [page, pageSize, canShowMobile],
   );
 
   if (!canView) {
@@ -779,6 +786,7 @@ type CoinPermissionCardProps = {
   index: number;
   page: number;
   pageSize: number;
+  canShowMobile: boolean;
   onPress: () => void;
 };
 
@@ -787,6 +795,7 @@ const CoinPermissionCard = memo(function CoinPermissionCard({
   index,
   page,
   pageSize,
+  canShowMobile,
   onPress,
 }: CoinPermissionCardProps) {
   const blocked = Boolean(row.block);
@@ -808,7 +817,7 @@ const CoinPermissionCard = memo(function CoinPermissionCard({
       <View style={styles.cardRow}>
         <Text style={styles.cardLabel}>Mobile</Text>
         <Text style={styles.cardValue} numberOfLines={1}>
-          {display(row.mobile)}
+          {maskMobile(row.mobile, canShowMobile)}
         </Text>
       </View>
       <View style={styles.cardSplitRow}>

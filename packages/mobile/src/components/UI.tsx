@@ -48,6 +48,8 @@ export function Button({
         <ActivityIndicator color={isPrimary ? colors.primaryForeground : colors.foreground} />
       ) : (
         <Text
+          allowFontScaling={false}
+          maxFontSizeMultiplier={1}
           style={[
             styles.buttonText,
             { color: isPrimary ? colors.primaryForeground : colors.foreground },
@@ -62,7 +64,13 @@ export function Button({
 
 export function Input(props: TextInputProps) {
   return (
-    <TextInput placeholderTextColor={colors.muted} {...props} style={[styles.input, props.style]} />
+    <TextInput
+      placeholderTextColor={colors.muted}
+      {...props}
+      allowFontScaling={false}
+      maxFontSizeMultiplier={1}
+      style={[styles.input, props.style]}
+    />
   );
 }
 
@@ -74,7 +82,9 @@ export function ErrorBanner({ message }: { message: string | null }) {
   if (!message) return null;
   return (
     <View style={styles.errorBanner}>
-      <Text style={styles.errorText}>{message}</Text>
+      <Text allowFontScaling={false} maxFontSizeMultiplier={1} style={styles.errorText}>
+        {message}
+      </Text>
     </View>
   );
 }

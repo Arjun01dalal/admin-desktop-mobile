@@ -7,6 +7,7 @@ import {
   canManageDarAllotments,
   canManageDarBankAccounts,
   canManageDarMids,
+  canViewAllDarDaySheets,
   getSessionUser,
   hasPermission,
 } from '../../../../auth/permissions';
@@ -25,13 +26,14 @@ export function useDarAccess() {
   const canBank = canManageDarBankAccounts(user);
   const canMid = canManageDarMids(user);
   const canAllot = canManageDarAllotments(user);
+  const viewAllAllotments = canViewAllDarDaySheets(user);
   const canDailyBalance =
+    viewAllAllotments ||
     hasAccess ||
     hasPermission(Permissions.daily_account_report, user) ||
     canBank ||
     canMid ||
     canAllot;
-  const viewAllAllotments = canAllot;
 
   const tabs = useMemo(() => {
     const list: { key: TabKey; label: string }[] = [];

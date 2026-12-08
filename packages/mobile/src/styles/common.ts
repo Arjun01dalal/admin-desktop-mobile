@@ -9,8 +9,9 @@
  * time and bakes the active palette. This file must only be imported from screen
  * and component modules, i.e. after `applyStoredTheme()` has run (see theme.ts).
  */
-import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
+import { type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 import { colors, radius, spacing } from '../theme';
+import { createAppStyleSheet } from '../theme/typography';
 
 type AnyStyle = ViewStyle | TextStyle | ImageStyle;
 
@@ -22,7 +23,7 @@ export const tint = {
   scrim: 'rgba(0,0,0,0.5)',
 } as const;
 
-export const common = StyleSheet.create({
+export const common = createAppStyleSheet({
   // ── Layout ────────────────────────────────────────────────────────────────
   screen: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing(4), paddingBottom: spacing(10) },
@@ -289,5 +290,5 @@ export type CommonStyles = typeof common;
  * plain `StyleSheet.create` — `styles.title`, `styles.myOwnKey`, etc.
  */
 export function makeStyles<T extends Record<string, AnyStyle>>(extra: T): CommonStyles & T {
-  return { ...common, ...StyleSheet.create(extra) };
+  return { ...common, ...createAppStyleSheet(extra) };
 }

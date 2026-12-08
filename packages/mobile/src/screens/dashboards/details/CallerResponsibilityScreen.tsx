@@ -19,15 +19,18 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
-  automationBotCallsTotals,
+  automationBotCallsTotalsFromBots,
   displayedActiveBotUsersCount,
   flattenActiveBotUsersPayload,
   formatAutomationBotLabel,
   parseAutomationBotCallsSummary,
   toDdMmYyyy,
   visibleActiveBotSummary,
+  visibleAutomationBotCalls,
   type ActiveBotSummaryItem,
   type ActiveBotUserRow,
+  type AutomationBotCallItem,
+  isPlainCallerRole,
   type AutomationBotCallsSummary,
 } from '@astro/shared';
 import { secureApi } from '../../../api/client';
@@ -47,7 +50,12 @@ import {
   officeLocationsForRole,
   type CallerRow,
 } from '../../../auth/callerRoles';
-import { hasPermission, Permissions } from '../../../auth/permissions';
+import {
+  getAutomationCallRecordAccess,
+  getRoleName,
+  hasPermission,
+  Permissions,
+} from '../../../auth/permissions';
 import { openPanelTarget } from '../../../navigation/panelDetail';
 import { colors } from '../../../theme';
 import { todayIST } from '../../../utils/dates';
@@ -89,9 +97,9 @@ type StoredCallerUser = {
   roles?: Record<string, unknown>;
 };
 
-function roleFlags(roleId?: string) {
+function roleFlags(roleId?: string, roleName?: string) {
   const id = String(roleId || '');
-  const isCaller = CALLER_ROLE_IDS.has(id);
+  const isCaller = CALLER_ROLE_IDS.has(id) || isPlainCallerRole(id, roleName);
   const isCallerHead = CALLER_HEAD_ROLE_IDS.has(id);
   const isCallerOrHead = isCaller || isCallerHead;
   const isFullAllotment = FULL_ALLOTMENT_ROLE_IDS.has(id);
@@ -157,7 +165,10 @@ export function CallerResponsibilityScreen() {
   }>();
   const { width: windowWidth } = useWindowDimensions();
   const user = getStoredUser<StoredCallerUser>();
-  const { isCaller, isCallerHead, isCallerOrHead, isFullAllotment } = roleFlags(user?.Role_ID);
+  const { isCaller, isCallerHead, isCallerOrHead, isFullAllotment } = roleFlags(
+    user?.Role_ID,
+    getRoleName(user),
+  );
   const roleId = user?.Role_ID;
   const limitToDubaiMysore = isDubaiMysoreRole(roleId);
   const isBotManagement = roleId === BOT_MANAGEMENT_ROLE_ID;
@@ -167,6 +178,8 @@ export function CallerResponsibilityScreen() {
   const showCallerHead = (!isCallerOrHead || isFullAllotment) && !assignedOnly;
   const showLocation = !isCaller || isFullAllotment;
   const canShowBotAutomaticData = hasPermission(Permissions.show_bot_automatic_data, user);
+  const automationCallAccess = useMemo(() => getAutomationCallRecordAccess(user), [user]);
+  const canShowAutomationCallsSummary = automationCallAccess.any;
   const officeLocations = officeLocationsForRole(roleId);
   // Phone: 2 cols · tablet+: 3 cols
   const autoSummaryThreeCol = windowWidth >= 520;
@@ -254,20 +267,20 @@ export function CallerResponsibilityScreen() {
         loginName: user?.name,
       });
 
-      const botTasks = canShowBotAutomaticData
-        ? ([
-            secureApi('caller.activeUsersFromCallsByAutomationBot', { startDate, endDate }),
-            secureApi('caller.automationBotCallsSummary', {
-              startDate: toDdMmYyyy(startDate),
-              endDate: toDdMmYyyy(endDate),
-            }),
-          ] as const)
-        : null;
+      const fetchActiveBots = canShowBotAutomaticData;
+      const fetchCallsSummary = canShowBotAutomaticData || canShowAutomationCallsSummary;
 
       const [depRes, botRes, summaryRes] = await Promise.all([
         secureApi('caller.depositByEmpcodeOffice', body),
-        botTasks ? botTasks[0] : Promise.resolve(null),
-        botTasks ? botTasks[1] : Promise.resolve(null),
+        fetchActiveBots
+          ? secureApi('caller.activeUsersFromCallsByAutomationBot', { startDate, endDate })
+          : Promise.resolve(null),
+        fetchCallsSummary
+          ? secureApi('caller.automationBotCallsSummary', {
+              startDate: toDdMmYyyy(startDate),
+              endDate: toDdMmYyyy(endDate),
+            })
+          : Promise.resolve(null),
       ]);
       if (gen !== genRef.current) return; // stale response
 
@@ -313,7 +326,7 @@ export function CallerResponsibilityScreen() {
 
       if (summaryRes && summaryRes.ok && summaryRes.success !== false) {
         setAutomationBotCallsSummary(parseAutomationBotCallsSummary(summaryRes.data));
-      } else if (canShowBotAutomaticData) {
+      } else if (fetchCallsSummary) {
         setAutomationBotCallsSummary(null);
       }
     } finally {
@@ -333,6 +346,7 @@ export function CallerResponsibilityScreen() {
     limitToDubaiMysore,
     showTotalDeposit,
     canShowBotAutomaticData,
+    canShowAutomationCallsSummary,
   ]);
 
   useEffect(() => {
@@ -354,9 +368,13 @@ export function CallerResponsibilityScreen() {
     () => (isCaller ? [] : visibleActiveBotSummary(botSummary)),
     [isCaller, botSummary],
   );
+  const visibleAutomationBots = useMemo(
+    () => visibleAutomationBotCalls(automationBotCallsSummary?.bots, automationCallAccess),
+    [automationBotCallsSummary, automationCallAccess],
+  );
   const callsTotals = useMemo(
-    () => automationBotCallsTotals(automationBotCallsSummary),
-    [automationBotCallsSummary],
+    () => automationBotCallsTotalsFromBots(visibleAutomationBots),
+    [visibleAutomationBots],
   );
 
   const openBotUsers = useCallback(() => {
@@ -372,6 +390,24 @@ export function CallerResponsibilityScreen() {
       },
     });
   }, [isCaller, displayedBotCount, navigation, botUsers, botCount, botSummary, startDate, endDate]);
+
+  const openAutomationBotCalls = useCallback(
+    (item: AutomationBotCallItem) => {
+      const reason = String(item.bot || '')
+        .toLowerCase()
+        .replace(/\s+/g, '_');
+      openPanelTarget(navigation, {
+        href: '/caller-responsibility/automation-bot-calls',
+        state: {
+          reason,
+          label: formatAutomationBotLabel(item.bot),
+          startDate,
+          endDate,
+        },
+      });
+    },
+    [navigation, startDate, endDate],
+  );
 
   const summaryItems = useMemo(() => {
     const summary = (payload.summary || {}) as CallerRow;
@@ -679,115 +715,127 @@ export function CallerResponsibilityScreen() {
               </ScrollView>
             )}
 
-            {canShowBotAutomaticData ? (
+            {canShowBotAutomaticData || canShowAutomationCallsSummary ? (
               <View style={styles.botPanel}>
-                <TouchableOpacity
-                  onPress={openBotUsers}
-                  disabled={isCaller || displayedBotCount <= 0}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.botLine}>
-                    Active Customer (By Bots):{' '}
-                    <Text style={styles.botCount}>{displayedBotCount}</Text>
-                  </Text>
-                </TouchableOpacity>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.botChipScroll}
-                >
-                  <View style={styles.botChipRow}>
-                    {visibleBotSummary.map((b) => (
-                      <Text key={b.bot} style={[styles.botChip, styles.botChipAmber]}>
-                        {formatAutomationBotLabel(b.bot)}: {b.count}
+                {canShowBotAutomaticData ? (
+                  <>
+                    <TouchableOpacity
+                      onPress={openBotUsers}
+                      disabled={isCaller || displayedBotCount <= 0}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.botLine}>
+                        Active Customer (By Bots):{' '}
+                        <Text style={styles.botCount}>{displayedBotCount}</Text>
                       </Text>
-                    ))}
-                  </View>
-                </ScrollView>
+                    </TouchableOpacity>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={styles.botChipScroll}
+                    >
+                      <View style={styles.botChipRow}>
+                        {visibleBotSummary.map((b) => (
+                          <Text key={b.bot} style={[styles.botChip, styles.botChipAmber]}>
+                            {formatAutomationBotLabel(b.bot)}: {b.count}
+                          </Text>
+                        ))}
+                      </View>
+                    </ScrollView>
+                  </>
+                ) : null}
 
-                <View style={styles.autoSummaryHeader}>
-                  <MaterialCommunityIcons name="robot" size={18} color={colors.primary} />
-                  <View style={styles.autoSummaryHeaderText}>
-                    <Text style={styles.autoSummaryTitle}>Automation Bot Calls Summary</Text>
-                    <View style={styles.autoSummaryMetaRow}>
-                      <Text style={styles.autoSummaryMeta}>
-                        {automationBotCallsSummary?.startDate
-                          ? `${automationBotCallsSummary.startDate} – ${automationBotCallsSummary.endDate}`
-                          : `${startDate} – ${endDate}`}
-                      </Text>
-                      <Text style={styles.autoSummaryMeta}>·</Text>
-                      <MaterialCommunityIcons name="check-circle" size={13} color="#16a34a" />
-                      <Text style={[styles.autoSummaryMeta, styles.autoOk]}>
-                        Successful {callsTotals.successful}
-                      </Text>
-                      <MaterialCommunityIcons name="close-circle" size={13} color="#dc2626" />
-                      <Text style={[styles.autoSummaryMeta, styles.autoFail]}>
-                        Unsuccessful {callsTotals.unsuccessful}
-                      </Text>
-                      <MaterialCommunityIcons name="phone-in-talk" size={13} color={colors.muted} />
-                      <Text style={styles.autoSummaryMeta}>Total {callsTotals.total}</Text>
-                    </View>
-                  </View>
-                </View>
-                {(automationBotCallsSummary?.bots || []).length ? (
-                  <View style={styles.autoSummaryGrid}>
-                    {(automationBotCallsSummary?.bots || []).map((item) => {
-                      const accent = botSummaryAccent(item.bot);
-                      return (
-                        <View
-                          key={item.bot}
-                          style={[
-                            styles.autoSummaryCard,
-                            autoSummaryThreeCol && styles.autoSummaryCardWide,
-                          ]}
-                        >
-                          <View style={styles.autoSummaryBotRow}>
-                            <View style={[styles.autoSummaryIconWrap, { backgroundColor: `${accent}22` }]}>
-                              <MaterialCommunityIcons
-                                name={botSummaryIcon(item.bot)}
-                                size={18}
-                                color={accent}
-                              />
-                            </View>
-                            <Text style={styles.autoSummaryBot} numberOfLines={1}>
-                              {formatAutomationBotLabel(item.bot)}
-                            </Text>
-                          </View>
-                          <View style={styles.autoStatRow}>
-                            <MaterialCommunityIcons name="check-circle" size={14} color="#16a34a" />
-                            <Text style={styles.autoOk}>Successful: {item.successful}</Text>
-                          </View>
-                          <View style={styles.autoStatRow}>
-                            <MaterialCommunityIcons name="close-circle" size={14} color="#dc2626" />
-                            <Text style={styles.autoFail}>Unsuccessful: {item.unsuccessful}</Text>
-                          </View>
-                          <View style={styles.autoStatRow}>
-                            <MaterialCommunityIcons name="phone" size={14} color={colors.foreground} />
-                            <Text style={styles.autoTotal}>Total: {item.total}</Text>
-                          </View>
+                {canShowAutomationCallsSummary ? (
+                  <>
+                    <View style={styles.autoSummaryHeader}>
+                      <MaterialCommunityIcons name="robot" size={18} color={colors.primary} />
+                      <View style={styles.autoSummaryHeaderText}>
+                        <Text style={styles.autoSummaryTitle}>Automation Bot Calls Summary</Text>
+                        <View style={styles.autoSummaryMetaRow}>
+                          <Text style={styles.autoSummaryMeta}>
+                            {automationBotCallsSummary?.startDate
+                              ? `${automationBotCallsSummary.startDate} – ${automationBotCallsSummary.endDate}`
+                              : `${startDate} – ${endDate}`}
+                          </Text>
+                          <Text style={styles.autoSummaryMeta}>·</Text>
+                          <MaterialCommunityIcons name="check-circle" size={13} color="#16a34a" />
+                          <Text style={[styles.autoSummaryMeta, styles.autoOk]}>
+                            Successful {callsTotals.successful}
+                          </Text>
+                          <MaterialCommunityIcons name="close-circle" size={13} color="#dc2626" />
+                          <Text style={[styles.autoSummaryMeta, styles.autoFail]}>
+                            Unsuccessful {callsTotals.unsuccessful}
+                          </Text>
+                          <MaterialCommunityIcons name="phone-in-talk" size={13} color={colors.muted} />
+                          <Text style={styles.autoSummaryMeta}>Total {callsTotals.total}</Text>
                         </View>
-                      );
-                    })}
-                  </View>
-                ) : (
-                  <View style={styles.autoEmptyRow}>
-                    <MaterialCommunityIcons name="robot-off-outline" size={16} color={colors.muted} />
-                    <Text style={styles.autoEmpty}>No automation bot call records</Text>
-                  </View>
-                )}
+                      </View>
+                    </View>
+                    {visibleAutomationBots.length ? (
+                      <View style={styles.autoSummaryGrid}>
+                        {visibleAutomationBots.map((item) => {
+                          const accent = botSummaryAccent(item.bot);
+                          return (
+                            <TouchableOpacity
+                              key={item.bot}
+                              onPress={() => openAutomationBotCalls(item)}
+                              activeOpacity={0.7}
+                              style={[
+                                styles.autoSummaryCard,
+                                autoSummaryThreeCol && styles.autoSummaryCardWide,
+                              ]}
+                            >
+                              <View style={styles.autoSummaryBotRow}>
+                                <View
+                                  style={[
+                                    styles.autoSummaryIconWrap,
+                                    { backgroundColor: `${accent}22` },
+                                  ]}
+                                >
+                                  <MaterialCommunityIcons
+                                    name={botSummaryIcon(item.bot)}
+                                    size={18}
+                                    color={accent}
+                                  />
+                                </View>
+                                <Text style={styles.autoSummaryBot} numberOfLines={1}>
+                                  {formatAutomationBotLabel(item.bot)}
+                                </Text>
+                              </View>
+                              <View style={styles.autoStatRow}>
+                                <MaterialCommunityIcons name="check-circle" size={14} color="#16a34a" />
+                                <Text style={styles.autoOk}>Successful: {item.successful}</Text>
+                              </View>
+                              <View style={styles.autoStatRow}>
+                                <MaterialCommunityIcons name="close-circle" size={14} color="#dc2626" />
+                                <Text style={styles.autoFail}>Unsuccessful: {item.unsuccessful}</Text>
+                              </View>
+                              <View style={styles.autoStatRow}>
+                                <MaterialCommunityIcons
+                                  name="phone"
+                                  size={14}
+                                  color={colors.foreground}
+                                />
+                                <Text style={styles.autoTotal}>Total: {item.total}</Text>
+                              </View>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    ) : (
+                      <View style={styles.autoEmptyRow}>
+                        <MaterialCommunityIcons
+                          name="robot-off-outline"
+                          size={16}
+                          color={colors.muted}
+                        />
+                        <Text style={styles.autoEmpty}>No automation bot call records</Text>
+                      </View>
+                    )}
+                  </>
+                ) : null}
               </View>
-            ) : (
-              <TouchableOpacity
-                onPress={openBotUsers}
-                disabled={isCaller || displayedBotCount <= 0}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.botLine}>
-                  Active Customer (By Bots):{' '}
-                  <Text style={styles.botCount}>{displayedBotCount}</Text>
-                </Text>
-              </TouchableOpacity>
-            )}
+            ) : null}
           </>
         )}
 
@@ -857,8 +905,11 @@ export function CallerResponsibilityScreen() {
       office,
       displayedBotCount,
       openBotUsers,
+      openAutomationBotCalls,
       canShowBotAutomaticData,
+      canShowAutomationCallsSummary,
       visibleBotSummary,
+      visibleAutomationBots,
       callsTotals,
       automationBotCallsSummary,
       autoSummaryThreeCol,

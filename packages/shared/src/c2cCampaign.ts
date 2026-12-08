@@ -30,6 +30,7 @@ export type C2cCampaign = {
   isActive: boolean;
   isLead?: boolean;
   createdBy?: C2cCampaignCreatedBy;
+  updatedBy?: C2cCampaignCreatedBy;
   callers: C2cCampaignCaller[];
   data: C2cCampaignStats;
   createdAt?: string;
@@ -214,7 +215,14 @@ function normalizeCreatedBy(raw: unknown): C2cCampaignCreatedBy | undefined {
   if (typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const row = raw as Record<string, unknown>;
   const _id = firstString(row._id, row.id) || undefined;
-  const name = firstString(row.name, row.userName, row.fullName, row.createdByName) || undefined;
+  const name =
+    firstString(
+      row.name,
+      row.userName,
+      row.fullName,
+      row.createdByName,
+      row.updatedByName,
+    ) || undefined;
   const empCode = firstString(row.empCode) || undefined;
   if (!_id && !name) return undefined;
   return { _id, name, empCode };
@@ -263,6 +271,7 @@ export function normalizeC2cCampaign(row: unknown): C2cCampaign {
     isLead:
       r.isLead === true || String(r.type || '').trim().toLowerCase() === 'lead',
     createdBy: normalizeCreatedBy(r.createdBy ?? r.created_by ?? r.creator),
+    updatedBy: normalizeCreatedBy(r.updatedBy ?? r.updated_by ?? r.updater),
     callers: rawCallers
       .map((c) => {
         if (typeof c === 'string') {
@@ -525,11 +534,19 @@ export function formatC2cAssignedLabel(assignedTo: unknown): string {
   return String(a._id || '').trim();
 }
 
-export function formatC2cCreatorLabel(campaign: Pick<C2cCampaign, 'createdBy'>): string {
-  const name = String(campaign.createdBy?.name || '').trim();
-  const emp = String(campaign.createdBy?.empCode || '').trim();
+export function formatC2cPersonLabel(person?: C2cCampaignCreatedBy | null): string {
+  const name = String(person?.name || '').trim();
+  const emp = String(person?.empCode || '').trim();
   if (name && emp) return `${name} (${emp})`;
   return name || emp || '—';
+}
+
+export function formatC2cCreatorLabel(campaign: Pick<C2cCampaign, 'createdBy'>): string {
+  return formatC2cPersonLabel(campaign.createdBy);
+}
+
+export function formatC2cUpdaterLabel(campaign: Pick<C2cCampaign, 'updatedBy'>): string {
+  return formatC2cPersonLabel(campaign.updatedBy);
 }
 
 export function formatC2cCallerChipLabel(caller: {

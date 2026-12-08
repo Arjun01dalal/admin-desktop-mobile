@@ -5,6 +5,11 @@
  * then unwrapped to `.payload` unless keepDataEnvelope.
  */
 import { isAuthFailureMessage, networkForbiddenUserMessage } from '@astro/shared';
+import {
+  buildPaymentEntryBody,
+  paymentEntryFormFields,
+  type PaymentEntryInput,
+} from '@astro/shared/dailyAccountReport';
 import { REGISTRY, type SecureAction } from './registry.generated';
 import { encryptPayload, decryptPayload } from './crypto';
 import { getApiBaseUrl } from '../config';
@@ -190,6 +195,76 @@ async function correctDarBalance(
         : err instanceof Error
           ? err.message
           : 'Failed to correct balance';
+    return { ok: false, message };
+  }
+}
+
+/** DAR payment entry create — JSON, or multipart (flattened payment note) when a screenshot is attached. */
+async function createDarPaymentEntry(
+  payload: Record<string, unknown> = {},
+  tokenOverride?: string | null,
+): Promise<ApiResult> {
+  const body = buildPaymentEntryBody(payload as PaymentEntryInput);
+  if (!body.midId) return { ok: false, message: 'MID is required' };
+
+  const userId = String(payload.userId || '').slice(0, 64);
+  const userName = String(payload.userName || '').slice(0, 120);
+  const imageUri = typeof payload.imageUri === 'string' ? payload.imageUri.trim() : '';
+  const imageName = String(payload.imageName || 'payment.jpg').replace(/[^A-Za-z0-9._-]/g, '_');
+  const imageMime = String(payload.imageMime || 'image/jpeg').slice(0, 80);
+  const token = tokenOverride ?? appStorage.getItem('token');
+  const url = `${getApiBaseUrl()}/midAllotmentEntries`;
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'User-Agent':
+      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 120_000);
+    let res: Response;
+    try {
+      if (imageUri) {
+        const form = new FormData();
+        form.append('image', { uri: imageUri, name: imageName, type: imageMime } as unknown as Blob);
+        for (const [key, value] of Object.entries(paymentEntryFormFields(body))) form.append(key, value);
+        form.append('userId', userId);
+        form.append('userName', userName);
+        res = await fetch(url, { method: 'POST', headers, body: form, signal: controller.signal });
+      } else {
+        headers['Content-Type'] = 'application/json';
+        res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ ...body, updatedBy: { userId, userName }, userId, userName }),
+          signal: controller.signal,
+        });
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let json: unknown = null;
+    try {
+      json = await res.json();
+    } catch {
+      /* non-JSON */
+    }
+    if (!res.ok) {
+      const message = pickMessage(json, `Request failed (${res.status})`);
+      maybeAuthFailure('dailyAccountReport.entries.create', Boolean(token), res.status, message);
+      return { ok: false, message, status: res.status };
+    }
+    return { ...unwrapDarBalanceJson(json), status: res.status };
+  } catch (err) {
+    const message =
+      err instanceof Error && err.name === 'AbortError'
+        ? 'Request timed out'
+        : err instanceof Error
+          ? err.message
+          : 'Failed to create payment request';
     return { ok: false, message };
   }
 }
@@ -514,6 +589,9 @@ export async function secureApi<T = unknown>(
   }
   if (action === 'dailyAccountReport.balances.correct') {
     return correctDarBalance(payload, tokenOverride) as Promise<ApiResult<T>>;
+  }
+  if (action === 'dailyAccountReport.entries.create') {
+    return createDarPaymentEntry(payload, tokenOverride) as Promise<ApiResult<T>>;
   }
 
   if (entry.type === 'local' || !entry.method || !entry.path) {

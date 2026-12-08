@@ -9,6 +9,8 @@ export type FetchGtelCallerDashboardParams = {
   from: string;
   to: string;
   empCode: string;
+  /** Always sent to /dialer/caller-dashboard as isBot true|false. */
+  isBot: boolean;
   lockEmpCode: boolean;
   loginEmpCode: string;
   restrictToAssignedCallers: boolean;
@@ -26,7 +28,9 @@ export type FetchGtelCallerDashboardResult = {
 export async function fetchGtelCallerDashboard(
   params: FetchGtelCallerDashboardParams,
 ): Promise<FetchGtelCallerDashboardResult> {
-  const payload: Record<string, unknown> = {};
+  const payload: Record<string, unknown> = {
+    isBot: params.isBot === true,
+  };
   if (params.from.trim()) payload.from = params.from.trim();
   if (params.to.trim()) payload.to = params.to.trim();
   const code = params.lockEmpCode ? params.loginEmpCode : params.empCode.trim();

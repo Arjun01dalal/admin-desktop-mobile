@@ -28,7 +28,7 @@ import {
   type CreateUserMode,
 } from '@astro/shared/createUserForm';
 import { secureApi } from '../api/client';
-import { getSessionUser, hasPermission } from '../auth/permissions';
+import { getSessionUser, hasPermission, isDevFullAccessRole } from '../auth/permissions';
 import { colors } from '../theme';
 import { styles } from './CreateUserScreen.styles';
 
@@ -45,11 +45,13 @@ export function CreateUserScreen({ onCreated }: Props) {
   const canCreateUser = hasPermission('create_new_user');
   const canCreateAdmin = hasPermission('create_admin_user');
   const canCreateMaster = hasPermission('create_master_user');
+  const isDevFullAccess = isDevFullAccessRole();
 
   const [mode, setMode] = useState<CreateUserMode>(() =>
     canCreateUser ? 'user' : 'admin',
   );
   const isAdmin = mode === 'admin';
+  const canChooseTesting = !isAdmin && isDevFullAccess;
 
   const [form, setForm] = useState<CreateUserForm>(EMPTY_CREATE_USER_FORM);
   const [errors, setErrors] = useState<CreateUserFormErrors>({});
@@ -60,12 +62,16 @@ export function CreateUserScreen({ onCreated }: Props) {
   const [picker, setPicker] = useState<null | 'app' | 'state'>(null);
   const [pickerQuery, setPickerQuery] = useState('');
 
-  const requiresOtp = createUserRequiresOtp(mode, form.master);
+  const requiresOtp = createUserRequiresOtp(
+    mode,
+    form.master,
+    canChooseTesting && form.isTesting,
+  );
 
   const setField = <K extends keyof CreateUserForm>(key: K, value: CreateUserForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
-    if (key === 'master' && value === true) {
+    if ((key === 'master' || key === 'isTesting') && value === true) {
       setOtpStep(false);
       setOtp('');
       setErrors((prev) => ({ ...prev, otp: undefined }));
@@ -174,7 +180,7 @@ export function CreateUserScreen({ onCreated }: Props) {
     label: string,
     props?: Partial<React.ComponentProps<typeof TextInput>>,
   ) => {
-    if (key === 'master' || key === 'isBot') return null;
+    if (key === 'master' || key === 'isBot' || key === 'isTesting') return null;
     return (
       <View style={styles.field}>
         <Text style={styles.label}>{label}</Text>
@@ -264,7 +270,12 @@ export function CreateUserScreen({ onCreated }: Props) {
                     setErrors({});
                     setOtpStep(false);
                     setOtp('');
-                    setForm((prev) => ({ ...prev, master: false, isBot: false }));
+                    setForm((prev) => ({
+                      ...prev,
+                      master: false,
+                      isBot: false,
+                      isTesting: false,
+                    }));
                   }}
                 >
                   <Text
@@ -284,6 +295,9 @@ export function CreateUserScreen({ onCreated }: Props) {
           ) : null}
           {!otpStep && form.master ? (
             <Text style={styles.masterHint}>Master user — OTP is skipped.</Text>
+          ) : null}
+          {!otpStep && !form.master && canChooseTesting && form.isTesting ? (
+            <Text style={styles.testingHint}>Testing user — OTP is skipped.</Text>
           ) : null}
 
           {!otpStep ? (
@@ -321,6 +335,40 @@ export function CreateUserScreen({ onCreated }: Props) {
               {!isAdmin ? selectField('clientName', 'App Name', 'app') : null}
               {selectField('state', 'State', 'state')}
               {field('city', 'City', { autoCapitalize: 'words' })}
+
+              {canChooseTesting ? (
+                <View style={styles.field}>
+                  <Text style={styles.label}>Account type</Text>
+                  <View style={styles.radioRow}>
+                    <TouchableOpacity
+                      style={[styles.radioCard, !form.isTesting && styles.radioCardActive]}
+                      onPress={() => setField('isTesting', false)}
+                      activeOpacity={0.85}
+                    >
+                      <View style={[styles.radioDot, !form.isTesting && styles.radioDotOn]}>
+                        {!form.isTesting ? <View style={styles.radioDotInner} /> : null}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.masterTitle}>Live</Text>
+                        <Text style={styles.masterSub}>OTP required</Text>
+                      </View>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.radioCard, form.isTesting && styles.radioCardActive]}
+                      onPress={() => setField('isTesting', true)}
+                      activeOpacity={0.85}
+                    >
+                      <View style={[styles.radioDot, form.isTesting && styles.radioDotOn]}>
+                        {form.isTesting ? <View style={styles.radioDotInner} /> : null}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.masterTitle}>Testing</Text>
+                        <Text style={styles.masterSub}>Skip OTP</Text>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
 
               {!isAdmin && canCreateMaster ? (
                 <TouchableOpacity

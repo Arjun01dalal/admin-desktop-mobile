@@ -40,7 +40,7 @@ import { secureApi } from '../../../api/client';
 import { getStoredUser } from '../../../lib/webShim';
 import { AddToC2cCampaignPanel } from '../../../components/AddToC2cCampaignPanel';
 import { getRoleId, getRoleName, hasPermission } from '../../../auth/permissions';
-import { CALLER_ROLE_IDS } from '../../../auth/callerRoles';
+import { isPlainCallerRole } from '@astro/shared';
 import { formatDisplayDate, formatDisplayTime, todayIST } from '../../../utils/dates';
 import { useDeferredTimeout } from '../../../hooks/useDeferredTimeout';
 import { DetailFilterBar, type SearchFieldKey, type SearchFieldOption } from './DetailFilterBar';
@@ -78,13 +78,7 @@ function newRegistersSearchFields(hideContact: boolean): readonly SearchFieldOpt
 
 /** Mirror of desktop NewRegistersPage isNewRegistersCaller — caller roles must not see contact columns. */
 function isNewRegistersCaller(): boolean {
-  const id = String(getRoleId() || '');
-  if (id && CALLER_ROLE_IDS.has(id)) return true;
-  const name = String(getRoleName() || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-  return name === 'caller' || name === 'caller_new';
+  return isPlainCallerRole(getRoleId(), getRoleName());
 }
 
 type Row = {
@@ -204,6 +198,7 @@ export function NewRegistersScreen() {
   const [nonPerforming, setNonPerforming] = useState(false);
   const [otherState, setOtherState] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [isPlayStoreLeads, setIsPlayStoreLeads] = useState(false);
 
   // Stored admin — read once (fresh object each call would retrigger load).
   const admin = useMemo(() => getStoredUser<Record<string, unknown>>(), []);
@@ -224,6 +219,73 @@ export function NewRegistersScreen() {
     setLoading(true);
     setError(null);
     try {
+      if (isPlayStoreLeads) {
+        const body: Record<string, unknown> = {
+          pageNo: page,
+          itemsPerPage: pageSize,
+        };
+        if (appClientName.trim()) body.clientName = appClientName.trim();
+        const text = appliedSearch.text.trim();
+        if (text) {
+          if (appliedSearch.field === 'mobile') {
+            const mobileNo = text.replace(/\D/g, '');
+            if (mobileNo) body.mobileNo = mobileNo;
+          } else if (appliedSearch.field === 'name') {
+            body.name = text;
+          }
+        }
+        if (startDate.trim()) body.startDate = startDate.trim();
+        if (endDate.trim()) body.endDate = endDate.trim();
+
+        const res = await secureApi('users.playstoreGetAll', body);
+        if (!res.ok) {
+          setError(res.message || 'Failed to load Play Store leads');
+          setRows([]);
+          return;
+        }
+        let root: unknown = res.data;
+        if (root && typeof root === 'object' && !Array.isArray(root)) {
+          const obj = root as Record<string, unknown>;
+          if (obj.payload && typeof obj.payload === 'object') root = obj.payload;
+          else if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+            root = obj.data;
+          }
+        }
+        const payload =
+          root && typeof root === 'object' && !Array.isArray(root)
+            ? (root as Record<string, unknown>)
+            : {};
+        const rawItems =
+          (Array.isArray(payload.data) && payload.data) ||
+          (Array.isArray(payload.items) && payload.items) ||
+          (Array.isArray(payload.users) && payload.users) ||
+          (Array.isArray(root) ? root : []) ||
+          [];
+        const list: Row[] = rawItems
+          .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
+          .map((row) => {
+            const mobile = String(row.mobileNo || row.mobile || '').trim();
+            return {
+              ...row,
+              _id: String(row._id || row.userId || row.id || mobile || ''),
+              name: String(row.name || row.userName || ''),
+              mobile,
+              clientName: String(row.clientName || ''),
+              balance: Number(row.balance ?? 0) || 0,
+              createdOn: String(row.createdOn || row.createdAt || row.date || ''),
+              userComesFrom: String(row.userComesFrom || 'Play Store'),
+            } as Row;
+          });
+        setServerCount(list.length);
+        setSelected(null);
+        setRows(list);
+        setTotal(
+          Number(payload.total ?? payload.totalCount ?? payload.count ?? list.length) ||
+            list.length,
+        );
+        return;
+      }
+
       const filter: Record<string, unknown> = {};
       if (appClientName) filter.clientName = appClientName;
       const text = appliedSearch.text.trim();
@@ -329,6 +391,7 @@ export function NewRegistersScreen() {
     nonPerforming,
     otherState,
     showEmpty,
+    isPlayStoreLeads,
     admin,
   ]);
 
@@ -638,7 +701,9 @@ export function NewRegistersScreen() {
 
   const listHeader = (
     <>
-      <Text style={styles.title}>New Registration</Text>
+      <Text style={styles.title}>
+        {isPlayStoreLeads ? 'Play Store Leads' : 'New Registration'}
+      </Text>
       <Text style={styles.sub}>
         {startDate} → {endDate} · Total: {total.toLocaleString('en-IN')}
         {serverCount !== null && serverCount !== rows.length
@@ -678,6 +743,23 @@ export function NewRegistersScreen() {
       />
       {/* Web-panel quick filters */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickRow}>
+        <TouchableOpacity
+          style={[
+            styles.chip,
+            {
+              backgroundColor: isPlayStoreLeads ? '#ea580c' : '#16a34a',
+              borderColor: isPlayStoreLeads ? '#ea580c' : '#16a34a',
+            },
+          ]}
+          onPress={() => {
+            setIsPlayStoreLeads((v) => !v);
+            setPage(1);
+          }}
+        >
+          <Text style={[styles.chipText, { color: '#fff', fontWeight: '800' }]}>
+            {isPlayStoreLeads ? 'New Register' : 'Play Store Leads'}
+          </Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.chip, newRegistration && styles.chipActive]}
           onPress={() => {

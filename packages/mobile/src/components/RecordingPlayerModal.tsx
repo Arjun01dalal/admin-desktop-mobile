@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Linking,
   Modal,
+  Pressable,
   Text,
   TouchableOpacity,
   View,
@@ -19,9 +20,13 @@ import {
 } from '../utils/recordingPlayback';
 import { styles } from './RecordingPlayerModal.styles';
 
+const SEEK_STEP_SEC = 10;
+
 type Props = {
   visible: boolean;
   url: string | null;
+  /** Already-downloaded local file (e.g. auth automation-bot recording). */
+  localUri?: string | null;
   onClose: () => void;
 };
 
@@ -36,6 +41,8 @@ function formatTime(seconds: number): string {
 function LocalPlayer({ localUri, onClose }: { localUri: string; onClose: () => void }) {
   const player = useAudioPlayer({ uri: localUri });
   const status = useAudioPlayerStatus(player);
+  const [autoStarted, setAutoStarted] = useState(false);
+  const [trackWidth, setTrackWidth] = useState(0);
 
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
@@ -54,6 +61,35 @@ function LocalPlayer({ localUri, onClose }: { localUri: string; onClose: () => v
     };
   }, [player]);
 
+  // Start playback as soon as the local file is loaded.
+  useEffect(() => {
+    if (autoStarted || !status.isLoaded || status.playing) return;
+    setAutoStarted(true);
+    try {
+      player.play();
+    } catch {
+      // User can tap Play manually.
+    }
+  }, [autoStarted, player, status.isLoaded, status.playing]);
+
+  const duration = status.duration > 0 ? status.duration : 0;
+  const current = Math.max(0, status.currentTime || 0);
+  const progress = duration > 0 ? Math.min(1, current / duration) : 0;
+
+  const seekTo = (seconds: number) => {
+    if (!status.isLoaded || duration <= 0) return;
+    const next = Math.max(0, Math.min(duration, seconds));
+    try {
+      player.seekTo(next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const seekBy = (delta: number) => {
+    seekTo(current + delta);
+  };
+
   const toggle = () => {
     try {
       if (status.playing) player.pause();
@@ -63,21 +99,57 @@ function LocalPlayer({ localUri, onClose }: { localUri: string; onClose: () => v
     }
   };
 
-  const duration = status.duration > 0 ? status.duration : 0;
+  const onTrackPress = (locationX: number) => {
+    if (!trackWidth || duration <= 0) return;
+    const ratio = Math.max(0, Math.min(1, locationX / trackWidth));
+    seekTo(ratio * duration);
+  };
 
   return (
     <>
       <Text style={styles.time}>
-        {formatTime(status.currentTime)} / {duration > 0 ? formatTime(duration) : '--:--'}
+        {formatTime(current)} / {duration > 0 ? formatTime(duration) : '--:--'}
       </Text>
       <Text style={styles.hint}>
         {status.playing ? 'Playing' : status.isLoaded ? 'Tap Play to listen' : 'Loading audio…'}
       </Text>
+
+      <Pressable
+        style={styles.seekTrack}
+        onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+        onPress={(e) => onTrackPress(e.nativeEvent.locationX)}
+        accessibilityRole="adjustable"
+        accessibilityLabel="Seek recording"
+      >
+        <View style={styles.seekRail} />
+        <View style={[styles.seekFill, { width: `${progress * 100}%` }]} />
+        <View style={[styles.seekThumb, { left: `${Math.max(0, Math.min(100, progress * 100))}%` }]} />
+      </Pressable>
+
       <View style={styles.controls}>
+        <TouchableOpacity
+          style={[styles.seekBtn, (!status.isLoaded || duration <= 0) && styles.seekBtnDisabled]}
+          disabled={!status.isLoaded || duration <= 0}
+          onPress={() => seekBy(-SEEK_STEP_SEC)}
+          accessibilityLabel={`Back ${SEEK_STEP_SEC} seconds`}
+        >
+          <Text style={styles.seekBtnText}>−{SEEK_STEP_SEC}s</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.playBtn} onPress={toggle}>
           <Text style={styles.playBtnText}>{status.playing ? 'Pause' : 'Play'}</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.seekBtn, (!status.isLoaded || duration <= 0) && styles.seekBtnDisabled]}
+          disabled={!status.isLoaded || duration <= 0}
+          onPress={() => seekBy(SEEK_STEP_SEC)}
+          accessibilityLabel={`Forward ${SEEK_STEP_SEC} seconds`}
+        >
+          <Text style={styles.seekBtnText}>+{SEEK_STEP_SEC}s</Text>
+        </TouchableOpacity>
       </View>
+
       <View style={styles.actions}>
         <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
           <Text style={styles.closeBtnText}>Close</Text>
@@ -87,14 +159,30 @@ function LocalPlayer({ localUri, onClose }: { localUri: string; onClose: () => v
   );
 }
 
-export function RecordingPlayerModal({ visible, url, onClose }: Props) {
+export function RecordingPlayerModal({ visible, url, localUri: presetLocalUri, onClose }: Props) {
   const [localUri, setLocalUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
-    if (!visible || !url) {
+    if (!visible) {
+      setLocalUri(null);
+      setError('');
+      setLoading(false);
+      setElapsed(0);
+      return;
+    }
+
+    if (presetLocalUri) {
+      setLocalUri(presetLocalUri);
+      setError('');
+      setLoading(false);
+      setElapsed(0);
+      return;
+    }
+
+    if (!url) {
       setLocalUri(null);
       setError('');
       setLoading(false);
@@ -128,7 +216,7 @@ export function RecordingPlayerModal({ visible, url, onClose }: Props) {
       cancelled = true;
       clearInterval(tick);
     };
-  }, [visible, url]);
+  }, [visible, url, presetLocalUri]);
 
   const openExternal = () => {
     if (!url) return;

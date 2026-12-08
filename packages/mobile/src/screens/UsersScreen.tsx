@@ -817,7 +817,13 @@ const UserCard = memo(function UserCard({
   const name = display(r.name);
   const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
   const app = appCodeForName(r.clientName);
-  const mobileVal = !hideContact || canShowMobile ? display(r.mobile) : '';
+  const mobileVal = hideContact
+    ? canShowMobile
+      ? display(r.mobile)
+      : r.mobile
+        ? '**********'
+        : ''
+    : maskMobile(r.mobile, canShowMobile);
   const sub =
     userType === 'Sub_Admin'
       ? display(r.Role_Name)

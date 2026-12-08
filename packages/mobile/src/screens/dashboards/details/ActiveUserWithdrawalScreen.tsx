@@ -220,6 +220,7 @@ export function ActiveUserWithdrawalScreen() {
     openBotReport,
     openAddBene,
     doCheck,
+    setDelayReason,
     txnIdOf,
   } = actions;
 
@@ -404,10 +405,12 @@ export function ActiveUserWithdrawalScreen() {
           actionBusy={actionBusy}
           addBeneBusy={addBeneBusy}
           canAddBeneficiary={perms.actions}
+          canDelay={perms.canDelay}
           onPress={() => onCardPress(row)}
           onBotReport={openBotReport}
           onAddBeneficiary={openAddBene}
           onCheck={doCheck}
+          onSetDelayReason={setDelayReason}
         />
       );
     },
@@ -418,6 +421,7 @@ export function ActiveUserWithdrawalScreen() {
       bulkSel,
       perms.checksDisabled,
       perms.actions,
+      perms.canDelay,
       bulkMode,
       actionBusy,
       addBeneBusy,
@@ -426,6 +430,7 @@ export function ActiveUserWithdrawalScreen() {
       openBotReport,
       openAddBene,
       doCheck,
+      setDelayReason,
     ],
   );
 
@@ -796,10 +801,12 @@ type ActiveWithdrawalCardProps = {
   actionBusy: boolean;
   addBeneBusy: boolean;
   canAddBeneficiary: boolean;
+  canDelay: boolean;
   onPress: () => void;
   onBotReport: (row: Rec) => void;
   onAddBeneficiary: (row: Rec) => Promise<void>;
   onCheck: (row: Rec, side: 'first' | 'second', value: boolean) => Promise<void>;
+  onSetDelayReason: (row: Rec, reason: string) => Promise<void>;
 };
 
 const ActiveWithdrawalCard = memo(function ActiveWithdrawalCard({
@@ -814,10 +821,12 @@ const ActiveWithdrawalCard = memo(function ActiveWithdrawalCard({
   actionBusy,
   addBeneBusy,
   canAddBeneficiary,
+  canDelay,
   onPress,
   onBotReport,
   onAddBeneficiary,
   onCheck,
+  onSetDelayReason,
 }: ActiveWithdrawalCardProps) {
   return (
     <TouchableOpacity
@@ -858,9 +867,11 @@ const ActiveWithdrawalCard = memo(function ActiveWithdrawalCard({
         actionBusy={actionBusy}
         addBeneBusy={addBeneBusy}
         canAddBeneficiary={canAddBeneficiary}
+        canDelay={canDelay}
         onBotReport={onBotReport}
         onAddBeneficiary={onAddBeneficiary}
         onCheck={onCheck}
+        onSetDelayReason={onSetDelayReason}
       />
     </TouchableOpacity>
   );

@@ -329,9 +329,14 @@ const PendingCard = memo(function PendingCard({ item, index, canShowMobile }: Pe
         </Text>
         <Text style={styles.amount}>₹{formatAmt(item.amount)}</Text>
       </View>
-      {canShowMobile ? (
-        <Text style={styles.line}>Mobile: {display(item.userMobile || item.mobile)}</Text>
-      ) : null}
+      <Text style={styles.line}>
+        Mobile:{' '}
+        {canShowMobile
+          ? display(item.userMobile || item.mobile)
+          : item.userMobile || item.mobile
+            ? '**********'
+            : '—'}
+      </Text>
       <Text style={styles.line}>
         {state || '—'}
         {city ? ` / ${city}` : ''}

@@ -467,8 +467,11 @@ export function IncomingBotCallScreen() {
   const sheetFields = useMemo<SheetField[]>(() => {
     if (!sheetRow) return [];
     const mobile = getIncomingBotCallMobile(sheetRow);
-    const fromValue =
-      sheetRow.dp_id && !canShowMobile ? '**********' : display(mobile || sheetRow.from);
+    const fromValue = canShowMobile
+      ? display(mobile || sheetRow.from)
+      : mobile || sheetRow.from
+        ? '**********'
+        : '—';
     return [
       { label: 'From', value: fromValue },
       { label: 'Name', value: display(sheetRow.name) },
@@ -860,7 +863,11 @@ const IncomingBotCallCard = memo(function IncomingBotCallCard({
 }: IncomingBotCallCardProps) {
   const badge = statusColor(row.status);
   const mobile = getIncomingBotCallMobile(row);
-  const fromLabel = row.dp_id && !canShowMobile ? '**********' : display(mobile || row.from);
+  const fromLabel = canShowMobile
+    ? display(mobile || row.from)
+    : mobile || row.from
+      ? '**********'
+      : '—';
   const hasComment = (row.comments?.length || 0) > 0;
   return (
     <TouchableOpacity

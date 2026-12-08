@@ -433,6 +433,13 @@ export const NAV_ITEMS: NavItem[] = [
     permission: Permissions.View_Withdrawals,
   },
   {
+    id: 'withdrawalConsent',
+    category: 'Payments & Funds',
+    label: 'Withdrawal Consent',
+    path: '/withdrawal-consent',
+    permission: Permissions.show_withdrawal_constent_record,
+  },
+  {
     id: 'activeUserWithdrawal',
     category: 'Payments & Funds',
     label: 'Active User Withdrawal',
@@ -515,7 +522,7 @@ export const NAV_ITEMS: NavItem[] = [
     path: '/incoming-bot-call',
     permission: Permissions.show_incoming_bot,
   },
-  // Gated by login Responsibilities → view_live_chat.
+  // Laxmi SideNavItems → show_skyTalk.
   {
     id: 'skyTalk',
     label: 'Sky Talk',
@@ -567,6 +574,7 @@ export const PANEL_PATHS = new Set<string>([
   '/unique_deposit_pending/caller-wise',
   '/caller-responsibility/deposit-list',
   '/caller-responsibility/bot-users',
+  '/caller-responsibility/automation-bot-calls',
   '/caller-responsibility/details',
   '/player-activity/details',
   '/game-activity/details',

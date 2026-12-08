@@ -1,5 +1,5 @@
 /** Modal collection for WithdrawalScreen. Parent owns state and API actions. */
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -22,6 +22,130 @@ import {
   type Rec,
 } from './helpers';
 import { styles } from './WithdrawalScreen.styles';
+
+type SelectOption = { value: string; label: string };
+
+function SelectDropdown({
+  label,
+  value,
+  placeholder,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const selectedLabel = useMemo(() => {
+    const hit = options.find((o) => o.value === value);
+    return hit?.label || value;
+  }, [options, value]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      (o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q),
+    );
+  }, [options, query]);
+
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+
+  return (
+    <>
+      <Text style={styles.modalSub}>{label}</Text>
+      <TouchableOpacity
+        style={[styles.selectField, disabled && styles.pagerBtnDisabled]}
+        onPress={() => {
+          if (disabled) return;
+          setQuery('');
+          setOpen(true);
+        }}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
+        <Text
+          style={[styles.selectFieldText, !value && styles.selectFieldPlaceholder]}
+          numberOfLines={1}
+        >
+          {value ? selectedLabel : placeholder}
+        </Text>
+        <Text style={styles.selectFieldChevron}>▾</Text>
+      </TouchableOpacity>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.selectPickerCard}>
+            <Text style={styles.modalTitle}>{label}</Text>
+            <TextInput
+              style={styles.selectSearchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder={`Search ${label.toLowerCase()}…`}
+              placeholderTextColor={colors.muted}
+              autoCorrect={false}
+              autoCapitalize="none"
+              clearButtonMode="while-editing"
+            />
+            <ScrollView
+              style={styles.selectPickerList}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {filtered.length === 0 ? (
+                <Text style={styles.selectPickerEmpty}>
+                  {options.length === 0 ? 'No options' : 'No matches'}
+                </Text>
+              ) : (
+                filtered.map((opt) => {
+                  const active = opt.value === value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[styles.selectPickerItem, active && styles.selectPickerItemActive]}
+                      onPress={() => {
+                        onChange(opt.value);
+                        close();
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.selectPickerItemText,
+                          active && styles.selectPickerItemTextActive,
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {opt.label}
+                      </Text>
+                      {active ? (
+                        <MaterialCommunityIcons name="check" size={18} color={colors.primary} />
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.pagerBtn} onPress={close}>
+                <Text style={styles.pagerBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
 
 type WithdrawalModalsProps = {
   validationRow: Rec | null;
@@ -136,6 +260,42 @@ export function WithdrawalModals(props: WithdrawalModalsProps) {
     remark,
     setRemark,
   } = props;
+
+  const hideGateway = (value: string) => {
+    const key = String(value || '')
+      .trim()
+      .toLowerCase();
+    return key === 'bramhadev' || key === 'personal';
+  };
+
+  const gatewaySelectOptions = useMemo<SelectOption[]>(
+    () =>
+      (gatewayOptions.length
+        ? gatewayOptions
+        : gateways.map((g) => ({ value: g, label: g }))
+      ).filter((o) => Boolean(o.value) && !hideGateway(o.value)),
+    [gatewayOptions, gateways],
+  );
+
+  const midSelectOptions = useMemo<SelectOption[]>(
+    () =>
+      mids
+        .map((m) => ({
+          value: String(m.mid ?? '').trim(),
+          label: String(m.label || m.mid || '').trim(),
+        }))
+        .filter((o) => Boolean(o.value)),
+    [mids],
+  );
+
+  const providerSelectOptions = useMemo<SelectOption[]>(
+    () =>
+      gateways
+        .map((g) => ({ value: g, label: g }))
+        .filter((o) => Boolean(o.value) && !hideGateway(o.value)),
+    [gateways],
+  );
+
   return (
     <>
       {/* Bot validation results (desktop ValidationModal parity) */}
@@ -242,35 +402,26 @@ export function WithdrawalModals(props: WithdrawalModalsProps) {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Bulk Manual Approve ({bulkIds.length})</Text>
-            <Text style={styles.modalSub}>Gateway</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {gateways.map((g) => (
-                <TouchableOpacity
-                  key={g}
-                  style={[styles.chip, gateway === g && styles.chipActive]}
-                  onPress={() => setGateway(g)}
-                >
-                  <Text style={[styles.chipText, gateway === g && styles.chipTextActive]}>{g}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <Text style={styles.modalSub}>MID</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {mids.map((m) => (
-                <TouchableOpacity
-                  key={m.label}
-                  style={[styles.chip, mid === m.mid && styles.chipActive]}
-                  onPress={() => {
-                    setMid(m.mid);
-                    if (!gateway && m.gateway) setGateway(m.gateway);
-                  }}
-                >
-                  <Text style={[styles.chipText, mid === m.mid && styles.chipTextActive]}>
-                    {m.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <SelectDropdown
+              label="Gateway"
+              value={gateway}
+              placeholder="Select gateway"
+              options={providerSelectOptions}
+              disabled={actionBusy}
+              onChange={setGateway}
+            />
+            <SelectDropdown
+              label="MID"
+              value={mid}
+              placeholder="Select MID"
+              options={midSelectOptions}
+              disabled={actionBusy}
+              onChange={(nextMid) => {
+                setMid(nextMid);
+                const match = mids.find((m) => m.mid === nextMid);
+                if (!gateway && match?.gateway) setGateway(match.gateway);
+              }}
+            />
             {modalErr ? <Text style={styles.modalErr}>{modalErr}</Text> : null}
             <View style={styles.modalActions}>
               <TouchableOpacity
@@ -496,20 +647,14 @@ export function WithdrawalModals(props: WithdrawalModalsProps) {
                 ? `Bulk Approve (${bulkIds.length})`
                 : `Approve — ₹${fmtAmount(approveTarget?.row?.amount)}`}
             </Text>
-            <Text style={styles.modalSub}>Refund Provider</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {gateways.map((g) => (
-                <TouchableOpacity
-                  key={g}
-                  style={[styles.chip, provider === g && styles.chipActive]}
-                  onPress={() => setProvider(g)}
-                >
-                  <Text style={[styles.chipText, provider === g && styles.chipTextActive]}>
-                    {g}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <SelectDropdown
+              label="Refund Provider"
+              value={provider}
+              placeholder="Select provider"
+              options={providerSelectOptions}
+              disabled={actionBusy}
+              onChange={setProvider}
+            />
             {modalErr ? <Text style={styles.modalErr}>{modalErr}</Text> : null}
             <View style={styles.modalActions}>
               <TouchableOpacity
@@ -595,38 +740,25 @@ export function WithdrawalModals(props: WithdrawalModalsProps) {
                 </TouchableOpacity>
               </View>
             </View>
-            <Text style={styles.modalSub}>Gateway</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {gatewayOptions.map((g) => (
-                <TouchableOpacity
-                  key={g.value}
-                  style={[styles.chip, gateway === g.value && styles.chipActive]}
-                  onPress={() => {
-                    // Desktop parity: changing gateway resets the MID selection.
-                    if (g.value !== gateway) setMid('');
-                    setGateway(g.value);
-                  }}
-                >
-                  <Text style={[styles.chipText, gateway === g.value && styles.chipTextActive]}>
-                    {g.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <Text style={styles.modalSub}>MID</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {mids.map((m) => (
-                <TouchableOpacity
-                  key={m.label}
-                  style={[styles.chip, mid === m.mid && styles.chipActive]}
-                  onPress={() => setMid(m.mid)}
-                >
-                  <Text style={[styles.chipText, mid === m.mid && styles.chipTextActive]}>
-                    {m.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <SelectDropdown
+              label="Gateway"
+              value={gateway}
+              placeholder="Select gateway"
+              options={gatewaySelectOptions}
+              disabled={actionBusy}
+              onChange={(nextGateway) => {
+                if (nextGateway !== gateway) setMid('');
+                setGateway(nextGateway);
+              }}
+            />
+            <SelectDropdown
+              label="MID"
+              value={mid}
+              placeholder="Select MID"
+              options={midSelectOptions}
+              disabled={actionBusy}
+              onChange={setMid}
+            />
             {modalErr ? <Text style={styles.modalErr}>{modalErr}</Text> : null}
             <View style={styles.modalActions}>
               <TouchableOpacity
@@ -685,38 +817,25 @@ export function WithdrawalModals(props: WithdrawalModalsProps) {
             {statusModal &&
             !['Approved', 'Reverse', 'Rejected', 'on hold'].includes(statusModal.status) ? (
               <>
-                <Text style={styles.modalSub}>Gateway</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {gatewayOptions.map((g) => (
-                    <TouchableOpacity
-                      key={g.value}
-                      style={[styles.chip, gateway === g.value && styles.chipActive]}
-                      onPress={() => {
-                        // Desktop parity: changing gateway resets the MID selection.
-                        if (g.value !== gateway) setMid('');
-                        setGateway(g.value);
-                      }}
-                    >
-                      <Text style={[styles.chipText, gateway === g.value && styles.chipTextActive]}>
-                        {g.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-                <Text style={styles.modalSub}>MID</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {mids.map((m) => (
-                    <TouchableOpacity
-                      key={m.label}
-                      style={[styles.chip, mid === m.mid && styles.chipActive]}
-                      onPress={() => setMid(m.mid)}
-                    >
-                      <Text style={[styles.chipText, mid === m.mid && styles.chipTextActive]}>
-                        {m.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+                <SelectDropdown
+                  label="Gateway"
+                  value={gateway}
+                  placeholder="Select gateway"
+                  options={gatewaySelectOptions}
+                  disabled={actionBusy}
+                  onChange={(nextGateway) => {
+                    if (nextGateway !== gateway) setMid('');
+                    setGateway(nextGateway);
+                  }}
+                />
+                <SelectDropdown
+                  label="MID"
+                  value={mid}
+                  placeholder="Select MID"
+                  options={midSelectOptions}
+                  disabled={actionBusy}
+                  onChange={setMid}
+                />
               </>
             ) : null}
             {modalErr ? <Text style={styles.modalErr}>{modalErr}</Text> : null}

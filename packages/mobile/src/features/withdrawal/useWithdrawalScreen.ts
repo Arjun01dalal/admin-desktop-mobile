@@ -242,12 +242,12 @@ export function useWithdrawalScreen() {
           cell(r.ifscCode),
           cell(r.accountNo),
           cell(r.amount),
-          cell(r.userMobile ?? r.mobile),
+          perms.showMobile ? cell(r.userMobile ?? r.mobile) : '**********',
           cell(r.accountHolderName),
           cell(r.email),
         ]),
       ),
-    [rows, shareCsv],
+    [rows, shareCsv, perms.showMobile],
   );
   const downloadYesBank = useCallback(
     () =>
@@ -261,11 +261,11 @@ export function useWithdrawalScreen() {
           cell(r.accountNo),
           cell(r.amount),
           cell(r.ifscCode),
-          cell(r.userMobile ?? r.mobile),
+          perms.showMobile ? cell(r.userMobile ?? r.mobile) : '**********',
           cell(r.transactionId),
         ]),
       ),
-    [rows, shareCsv],
+    [rows, shareCsv, perms.showMobile],
   );
 
   const columns = useMemo<DataTableColumn<Rec>[]>(
@@ -301,7 +301,7 @@ export function useWithdrawalScreen() {
         key: 'mobile',
         label: 'Mobile',
         width: 110,
-        render: (r) => (perms.showMobile ? display(r.userMobile ?? r.mobile) : '••••••••'),
+        render: (r) => (perms.showMobile ? display(r.userMobile ?? r.mobile) : '**********'),
       },
       { key: 'state', label: 'State', width: 100, render: (r) => display(r.state) },
       { key: 'city', label: 'City', width: 100, render: (r) => display(r.city) },
@@ -364,6 +364,20 @@ export function useWithdrawalScreen() {
           return l && typeof l === 'object' ? display(l.name) : display(l);
         },
       },
+      ...(perms.canDelay
+        ? [
+            {
+              key: 'delayReason',
+              label: 'Delay Reason',
+              width: 180,
+              render: (r: Rec) => {
+                const d = r.delayReason as Rec | undefined;
+                if (!d || typeof d !== 'object' || !d.reason) return '—';
+                return `${display(d.reason)} · ${display(d.name)}`;
+              },
+            },
+          ]
+        : []),
       {
         key: 'crossCheckBy',
         label: 'Cross Check By',
@@ -406,7 +420,7 @@ export function useWithdrawalScreen() {
         render: (r) => (r.createdOn ? formatDisplayTime(String(r.createdOn)) : '—'),
       },
     ],
-    [formatEmpCode, perms.showMobile],
+    [formatEmpCode, perms.canDelay, perms.showMobile],
   );
 
   const requestSheetDownload = useCallback(

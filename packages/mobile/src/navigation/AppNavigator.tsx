@@ -54,7 +54,12 @@ type RootStackParamList = {
   '/incoming-bot-call': undefined;
   '/gtel-caller-dashboard': undefined;
   '/gtel-caller-calls': undefined;
+  '/gtel-break-reports': undefined;
+  '/deposit/app-notifications': undefined;
+  '/deposit/bank-statement-lookup': undefined;
+  '/deposit/deposit-withdrawal-links': undefined;
   '/c2c-campaign-detail': undefined;
+  '/daily-account-report/ledger': undefined;
   [route: string]: undefined;
 };
 
@@ -189,6 +194,8 @@ export function AppNavigator() {
                 headerStyle: { backgroundColor: colors.surface },
                 headerTintColor: colors.foreground,
                 headerTitleStyle: { fontWeight: '600' as const, fontSize: 16 },
+                headerTitleAllowFontScaling: false,
+                headerBackAllowFontScaling: false,
                 headerRight: () => <HeaderRight showMenuHome={!isMenu} />,
                 headerBackVisible: !isMenu,
                 contentStyle: { backgroundColor: 'transparent' },
@@ -309,6 +316,78 @@ export function AppNavigator() {
               }}
             />
             <RootStack.Screen
+              name="/gtel-break-reports"
+              options={{
+                title: toDisplayText('Break Reports'),
+                freezeOnBlur: true,
+              }}
+              getComponent={() => {
+                function Route() {
+                  return (
+                    <LazyScreened
+                      path="/gtel-break-reports"
+                      title={toDisplayText('Break Reports')}
+                    />
+                  );
+                }
+                return Route;
+              }}
+            />
+            <RootStack.Screen
+              name="/deposit/app-notifications"
+              options={{
+                title: toDisplayText('Read Notifications'),
+                freezeOnBlur: true,
+              }}
+              getComponent={() => {
+                function Route() {
+                  return (
+                    <LazyScreened
+                      path="/deposit/app-notifications"
+                      title={toDisplayText('Read Notifications')}
+                    />
+                  );
+                }
+                return Route;
+              }}
+            />
+            <RootStack.Screen
+              name="/deposit/bank-statement-lookup"
+              options={{
+                title: toDisplayText('Bank Statement Lookup'),
+                freezeOnBlur: true,
+              }}
+              getComponent={() => {
+                function Route() {
+                  return (
+                    <LazyScreened
+                      path="/deposit/bank-statement-lookup"
+                      title={toDisplayText('Bank Statement Lookup')}
+                    />
+                  );
+                }
+                return Route;
+              }}
+            />
+            <RootStack.Screen
+              name="/deposit/deposit-withdrawal-links"
+              options={{
+                title: toDisplayText('Linked Records'),
+                freezeOnBlur: true,
+              }}
+              getComponent={() => {
+                function Route() {
+                  return (
+                    <LazyScreened
+                      path="/deposit/deposit-withdrawal-links"
+                      title={toDisplayText('Linked Records')}
+                    />
+                  );
+                }
+                return Route;
+              }}
+            />
+            <RootStack.Screen
               name="/c2c-campaign-detail"
               options={{
                 title: toDisplayText('Campaign'),
@@ -325,6 +404,16 @@ export function AppNavigator() {
                 }
                 return Route;
               }}
+            />
+            <RootStack.Screen
+              name="/daily-account-report/ledger"
+              options={{
+                title: toDisplayText('MID ledger'),
+                freezeOnBlur: true,
+              }}
+              getComponent={() =>
+                getStackRouteComponent('/daily-account-report/ledger', toDisplayText('MID ledger'))
+              }
             />
             {PANEL_DETAIL_ROUTES.map((route) => (
               <RootStack.Screen

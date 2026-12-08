@@ -1,7 +1,7 @@
 /** Campaign row card for C2C list. */
 import React, { memo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { formatC2cCreatorLabel, type C2cCampaign } from '@astro/shared';
+import { formatC2cCreatorLabel, formatC2cUpdaterLabel, type C2cCampaign } from '@astro/shared';
 import { spacing } from '../../../../theme';
 import { StatStrip } from '../../../../components/StatStrip';
 import { StatusPill } from '../../../../components/StatusPill';
@@ -23,6 +23,8 @@ export const C2cCampaignCard = memo(function C2cCampaignCard({
   const [callersOpen, setCallersOpen] = useState(false);
   const stats = item.data;
   const createdStamp = formatC2cCreatedStamp(item.createdAt);
+  const updatedStamp = formatC2cCreatedStamp(item.updatedAt);
+  const updatedBy = formatC2cUpdaterLabel(item);
   const callerCount = item.callers.length;
 
   return (
@@ -40,6 +42,12 @@ export const C2cCampaignCard = memo(function C2cCampaignCard({
         Created by {formatC2cCreatorLabel(item)}
         {createdStamp ? ` · ${createdStamp}` : ''}
       </Text>
+      {updatedBy !== '—' || updatedStamp ? (
+        <Text style={styles.cardMeta} numberOfLines={2}>
+          Updated by {updatedBy !== '—' ? updatedBy : '—'}
+          {updatedStamp ? ` · ${updatedStamp}` : ''}
+        </Text>
+      ) : null}
       <Text style={styles.cardMeta} numberOfLines={1}>
         Callers: {callerCount}
       </Text>

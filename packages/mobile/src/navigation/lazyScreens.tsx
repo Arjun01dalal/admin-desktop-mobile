@@ -63,6 +63,11 @@ export const LAZY_IMPLEMENTED: Record<string, () => AnyScreen> = {
       require('../screens/dashboards/details/CallerDashboardScreen'),
       'CallerDashboardScreen',
     ),
+  '/gtel-break-reports': () =>
+    named(
+      require('../screens/dashboards/details/BreakReportsScreen'),
+      'BreakReportsScreen',
+    ),
   '/c2c-campaign-data': () =>
     named(
       require('../screens/dashboards/details/C2cCampaignDataScreen'),
@@ -157,6 +162,11 @@ export const LAZY_IMPLEMENTED: Record<string, () => AnyScreen> = {
     ),
   '/block-withdrawal': () =>
     named(require('../screens/dashboards/details/BlockWithdrawalScreen'), 'BlockWithdrawalScreen'),
+  '/withdrawal-consent': () =>
+    named(
+      require('../screens/dashboards/details/WithdrawalConsentScreen'),
+      'WithdrawalConsentScreen',
+    ),
   '/ggr-alert': () =>
     named(require('../screens/dashboards/details/GgrAlertScreen'), 'GgrAlertScreen'),
   '/all-upi-payments': () =>
@@ -184,7 +194,27 @@ export const LAZY_IMPLEMENTED: Record<string, () => AnyScreen> = {
       require('../screens/dashboards/details/dailyAccountReport/DailyAccountReportScreen'),
       'DailyAccountReportScreen',
     ),
+  '/daily-account-report/ledger': () =>
+    named(
+      require('../screens/dashboards/details/dailyAccountReport/MidLedgerScreen'),
+      'MidLedgerScreen',
+    ),
   '/deposit': () => named(require('../screens/dashboards/details/DepositScreen'), 'DepositScreen'),
+  '/deposit/app-notifications': () =>
+    named(
+      require('../screens/dashboards/details/AppNotificationsScreen'),
+      'AppNotificationsScreen',
+    ),
+  '/deposit/bank-statement-lookup': () =>
+    named(
+      require('../screens/dashboards/details/BankStatementLookupScreen'),
+      'BankStatementLookupScreen',
+    ),
+  '/deposit/deposit-withdrawal-links': () =>
+    named(
+      require('../screens/dashboards/details/DepositWithdrawalLinksScreen'),
+      'DepositWithdrawalLinksScreen',
+    ),
   '/users-kyc': () =>
     named(require('../screens/dashboards/details/UsersKycScreen'), 'UsersKycScreen'),
   '/fund-request': () =>

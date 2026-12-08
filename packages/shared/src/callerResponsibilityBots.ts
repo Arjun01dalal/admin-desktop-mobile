@@ -194,23 +194,94 @@ export function visibleActiveBotSummary(
   return (summary || []).filter((b) => !isHiddenActiveBotSummaryKey(b?.bot));
 }
 
-export function automationBotCallsTotals(
-  summary: AutomationBotCallsSummary | null | undefined,
+/** Sum successful / unsuccessful / total from a bot list (permission-filtered). */
+export function automationBotCallsTotalsFromBots(
+  bots: readonly AutomationBotCallItem[] | null | undefined,
 ): AutomationBotCallsTotals {
-  const bots = summary?.bots || [];
   let successful = 0;
   let unsuccessful = 0;
   let total = 0;
-  for (const item of bots) {
+  for (const item of bots || []) {
     successful += Number(item?.successful) || 0;
     unsuccessful += Number(item?.unsuccessful) || 0;
     total += Number(item?.total) || 0;
   }
+  return { successful, unsuccessful, total };
+}
+
+export function automationBotCallsTotals(
+  summary: AutomationBotCallsSummary | null | undefined,
+): AutomationBotCallsTotals {
+  const fromBots = automationBotCallsTotalsFromBots(summary?.bots);
   return {
-    successful,
-    unsuccessful,
-    total: Number(summary?.total) || total,
+    ...fromBots,
+    total: Number(summary?.total) || fromBots.total,
   };
+}
+
+/**
+ * Role flags for Automation Bot Calls Summary cards
+ * (admin-panel-domains Responsibilities.show_*_automation_call_record).
+ */
+export type AutomationCallRecordFlags = {
+  ynt: boolean;
+  retention: boolean;
+  uniquePending: boolean;
+  other: boolean;
+};
+
+/** Bots gated by `show_other_automation_call_record`. */
+export const OTHER_AUTOMATION_CALL_BOTS = new Set([
+  'new_user',
+  'new_register',
+  'inactive',
+  'non_performing',
+  'non_performing_satta',
+]);
+
+/** Bots gated by `show_unique_pending_automation_call_record`. */
+export const UNIQUE_PENDING_AUTOMATION_CALL_BOTS = new Set([
+  UNIQUE_PENDING_DEPOSIT_BOT_KEY,
+  UNIQUE_PENDING_DEPOSIT_ONDEMAND_BOT_KEY,
+  'unique_pending_deposit_on_demand',
+]);
+
+/** Bots gated by `show_ynt_automation_call_record`. */
+export const YNT_AUTOMATION_CALL_BOTS = new Set(['yesterday_not_today']);
+
+/** Bots gated by `show_retension_automation_call_record` (backend typo). */
+export const RETENTION_AUTOMATION_CALL_BOTS = new Set(['retention', 'retension']);
+
+export function canShowAutomationCallsSummary(flags: AutomationCallRecordFlags): boolean {
+  return Boolean(flags.ynt || flags.retention || flags.uniquePending || flags.other);
+}
+
+/** Which permission bucket a bot key belongs to (null = never show). */
+export function automationCallRecordBucket(
+  bot: unknown,
+): keyof AutomationCallRecordFlags | null {
+  const key = normalizeAutomationBotKey(bot);
+  if (YNT_AUTOMATION_CALL_BOTS.has(key)) return 'ynt';
+  if (RETENTION_AUTOMATION_CALL_BOTS.has(key)) return 'retention';
+  if (UNIQUE_PENDING_AUTOMATION_CALL_BOTS.has(key)) return 'uniquePending';
+  if (OTHER_AUTOMATION_CALL_BOTS.has(key)) return 'other';
+  return null;
+}
+
+export function canShowAutomationBotCallCard(
+  bot: unknown,
+  flags: AutomationCallRecordFlags,
+): boolean {
+  const bucket = automationCallRecordBucket(bot);
+  return bucket ? Boolean(flags[bucket]) : false;
+}
+
+/** Filter summary bots to those the role may see. */
+export function visibleAutomationBotCalls(
+  bots: readonly AutomationBotCallItem[] | null | undefined,
+  flags: AutomationCallRecordFlags,
+): AutomationBotCallItem[] {
+  return (bots || []).filter((item) => canShowAutomationBotCallCard(item?.bot, flags));
 }
 
 /** API expects DD/MM/YYYY for automation-bot-calls-summary. */

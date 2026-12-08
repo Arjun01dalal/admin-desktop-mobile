@@ -19,7 +19,8 @@ import { todayIST } from '../../../utils/dates';
 import { DetailFilterBar } from './DetailFilterBar';
 import { RowDetailSheet, type SheetField } from './RowDetailSheet';
 import { styles } from './ActiveUserDataScreen.styles';
-import { display } from '../../../utils/display';
+import { hasPermission } from '../../../auth/permissions';
+import { display, maskMobile } from '../../../utils/display';
 
 type UserRow = {
   _id?: string;
@@ -38,6 +39,7 @@ export function ActiveUserDataScreen() {
   const appClientName = String(params.appClientName || '');
   const initialStart = (params.startDate as string) || todayIST();
   const initialEnd = (params.endDate as string) || todayIST();
+  const canShowMobile = hasPermission('show_mobile');
 
   const [draftStart, setDraftStart] = useState(initialStart);
   const [draftEnd, setDraftEnd] = useState(initialEnd);
@@ -109,13 +111,13 @@ export function ActiveUserDataScreen() {
     if (!selected) return [];
     return [
       { label: 'Name', value: display(selected.name) },
-      { label: 'Mobile', value: display(selected.mobile) },
+      { label: 'Mobile', value: maskMobile(selected.mobile, canShowMobile) },
       { label: 'State', value: display(selected.state) },
       { label: 'City', value: display(selected.city) },
       { label: 'Balance', value: toNum(selected.balance).toFixed(2) },
       { label: 'KYC', value: selected.kyc ? 'Yes' : 'No' },
     ];
-  }, [selected]);
+  }, [selected, canShowMobile]);
 
   const keyExtractor = useCallback(
     (row: UserRow, index: number) => `row-${index}-${String(row._id ?? '')}`,
@@ -124,9 +126,15 @@ export function ActiveUserDataScreen() {
 
   const renderItem = useCallback(
     ({ item: row, index }: ListRenderItemInfo<UserRow>) => (
-      <ActiveUserDataCard row={row} index={index} page={page} onPress={() => setSelected(row)} />
+      <ActiveUserDataCard
+        row={row}
+        index={index}
+        page={page}
+        canShowMobile={canShowMobile}
+        onPress={() => setSelected(row)}
+      />
     ),
-    [page],
+    [page, canShowMobile],
   );
 
   const listHeader = (
@@ -216,6 +224,7 @@ type ActiveUserDataCardProps = {
   row: UserRow;
   index: number;
   page: number;
+  canShowMobile: boolean;
   onPress: () => void;
 };
 
@@ -223,6 +232,7 @@ const ActiveUserDataCard = memo(function ActiveUserDataCard({
   row,
   index,
   page,
+  canShowMobile,
   onPress,
 }: ActiveUserDataCardProps) {
   return (
@@ -240,7 +250,7 @@ const ActiveUserDataCard = memo(function ActiveUserDataCard({
         <View style={styles.cardCell}>
           <Text style={styles.cardLabel}>Mobile</Text>
           <Text style={styles.cardValue} numberOfLines={1}>
-            {display(row.mobile)}
+            {maskMobile(row.mobile, canShowMobile)}
           </Text>
         </View>
         <View style={styles.cardCell}>

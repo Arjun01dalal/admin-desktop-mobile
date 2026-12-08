@@ -107,6 +107,7 @@ export function useWithdrawalActions({ onRefresh }: UseWithdrawalActionsOptions)
       checksDisabled: hasPermission(Permissions.Disable_Withdrawals_Check, user),
       reject: hasPermission(Permissions.View_Reject, user),
       reverse: hasPermission(Permissions.View_Reverse, user),
+      canDelay: hasPermission(Permissions.View_Delay_Reason, user),
       showAll: hasPermission(Permissions.show_all_withdrawal, user),
       showMobile:
         hasPermission(Permissions.show_mobile, user) &&
@@ -219,6 +220,33 @@ export function useWithdrawalActions({ onRefresh }: UseWithdrawalActionsOptions)
           notify(res.message || 'Check failed');
           return;
         }
+        afterAction();
+      } finally {
+        setActionBusy(false);
+      }
+    },
+    [admin, afterAction, txnIdOf],
+  );
+
+  const setDelayReason = useCallback(
+    async (r: Rec, reason: string) => {
+      const transactionId = txnIdOf(r);
+      if (!transactionId || !reason.trim()) return;
+      setActionBusy(true);
+      try {
+        const res = await secureApi('withdrawals.delayReason', {
+          transactionId,
+          delayReason: {
+            name: admin?.name || '',
+            userId: admin?._id || admin?.userId || '',
+            reason: reason.trim(),
+          },
+        });
+        if (!res.ok) {
+          notify(res.message || 'Failed to set delay reason');
+          return;
+        }
+        notify('Delay reason saved');
         afterAction();
       } finally {
         setActionBusy(false);
@@ -655,10 +683,10 @@ export function useWithdrawalActions({ onRefresh }: UseWithdrawalActionsOptions)
           onPress: () => openBotReport(r),
         });
       }
-      const checkFirst = checkOf(r, 'checkBy');
       const checkSecond = checkOf(r, 'crossCheckBy');
       const checksAllowed = checksAllowedFor(r, perms.checksDisabled);
-      if (!checkSecond && checksAllowed && Boolean(checkFirst?.status)) {
+      // Admin: first Check By removed — Cross Check alone.
+      if (!checkSecond && checksAllowed) {
         acts.push(
           {
             label: 'Cross Check ✓',
@@ -750,7 +778,7 @@ export function useWithdrawalActions({ onRefresh }: UseWithdrawalActionsOptions)
   );
   const gatewayOptions = useMemo(() => {
     const known = new Set(GATEWAY_OPTIONS.map((g) => g.value.toLowerCase()));
-    const excluded = ['zappay', 'wasabi'];
+    const excluded = ['zappay', 'wasabi', 'bramhadev', 'personal'];
     return [
       ...GATEWAY_OPTIONS,
       ...gateways
@@ -835,6 +863,7 @@ export function useWithdrawalActions({ onRefresh }: UseWithdrawalActionsOptions)
     openBotReport,
     openAddBene,
     doCheck,
+    setDelayReason,
     txnIdOf,
   };
 }

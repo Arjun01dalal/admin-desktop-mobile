@@ -75,6 +75,8 @@ export function GtelCallsScreen() {
             canShowGtelDashboard={g.canShowGtelDashboard}
             canShowC2c={g.canShowC2c}
             canShowMobile={g.canShowMobile}
+            isCaller={g.isCaller}
+            onBreak={g.onBreak}
             shouldLockEmpCode={g.shouldLockEmpCode}
             loginEmpCode={g.loginEmpCode}
             navigation={g.navigation}

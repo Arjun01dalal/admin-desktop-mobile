@@ -20,6 +20,9 @@ require('expo-constants');
 require('crypto-js');
 require('./src/lib/webShim');
 
+// Before App: freeze Text/TextInput against OS accessibility font scale.
+require('./src/theme/lockFontScale').lockFontScale();
+
 const App = require('./App').default;
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);

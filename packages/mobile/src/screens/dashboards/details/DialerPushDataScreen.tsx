@@ -20,12 +20,12 @@ import {
   pickPageSizes,
 } from '@astro/shared';
 import { secureApi } from '../../../api/client';
-import { canAccessNavItem, Permissions } from '../../../auth/permissions';
+import { canAccessNavItem, hasPermission, Permissions } from '../../../auth/permissions';
 import { DateField } from '../../../components/DateField';
 import { colors } from '../../../theme';
 import { formatDisplayDate, formatDisplayTime, todayIST } from '../../../utils/dates';
 import { styles } from './DialerPushDataScreen.styles';
-import { display } from '../../../utils/display';
+import { display, maskMobile } from '../../../utils/display';
 
 type Row = Record<string, unknown>;
 
@@ -351,6 +351,7 @@ function unpackRows(data: unknown): { rows: Row[]; total: number; pages: number 
 }
 
 export function DialerPushDataScreen() {
+  const canShowMobile = hasPermission(Permissions.show_mobile);
   const isFocused = useIsFocused();
   // Only dialer_push_data (full_access / dev_full_access still via isFullAccessNavRole).
   const canView = canAccessNavItem({
@@ -787,7 +788,9 @@ export function DialerPushDataScreen() {
                       {display(r.first_name)}{' '}
                       {display(r.last_name) !== '—' ? display(r.last_name) : ''}
                     </Text>
-                    <Text style={styles.cardLine}>Mobile: {display(r.phone_number)}</Text>
+                    <Text style={styles.cardLine}>
+                      Mobile: {maskMobile(r.phone_number, canShowMobile)}
+                    </Text>
                     <Text style={styles.cardLine}>User ID: {userIdOf(r)}</Text>
                     <Text style={styles.cardLine}>
                       List: {display(r.list_id)} · {display(r.list_name)}

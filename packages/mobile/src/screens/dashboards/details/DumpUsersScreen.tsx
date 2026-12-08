@@ -22,8 +22,8 @@ import type { DataTableColumn } from '../../../dashboards/ui/DataTable';
 import { ScreenFlatList } from '../../../dashboards/ui/ScreenFlatList';
 import { secureApi } from '../../../api/client';
 import { usePagedSecureQuery } from '../../../hooks/usePagedSecureQuery';
-import { getRoleId, hasPermission } from '../../../auth/permissions';
-import { CALLER_ROLE_IDS } from '../../../auth/callerRoles';
+import { getRoleId, getRoleName, hasPermission } from '../../../auth/permissions';
+import { isPlainCallerRole } from '../../../auth/callerRoles';
 import { formatDisplayDate } from '../../../utils/dates';
 import { display, maskMobile } from '../../../utils/display';
 import { RowDetailSheet, type SheetAction, type SheetField } from './RowDetailSheet';
@@ -78,7 +78,7 @@ export function DumpUsersScreen() {
   const [undumpingId, setUndumpingId] = useState('');
 
   const canShowMobile = hasPermission('show_mobile');
-  const isCaller = CALLER_ROLE_IDS.has(getRoleId() || '');
+  const isCaller = isPlainCallerRole(getRoleId(), getRoleName());
 
   const buildPayload = useCallback(() => {
     const filter: Record<string, unknown> = { dump: true };

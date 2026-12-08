@@ -38,6 +38,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '../theme';
 import { secureApi } from '../api/client';
 import { getStoredUser } from '../lib/webShim';
+import { formatDisplayDate } from '../utils/dates';
 import { styles } from './GtelClick2CallModal.styles';
 
 export { canShowGtelC2c };
@@ -337,7 +338,9 @@ export function GtelClick2CallModal({
   const showHangupForm = confirmHangup && live;
   const phoneDisplay = canShowMobile ? active?.phoneNumber || '—' : '**********';
   const dpId = String(active?.userId || '').trim();
-  const cxName = active?.userName || '—';
+  const cxName = String(active?.userName || '').trim() || '—';
+  const appName = String(active?.appName || '').trim();
+  const lastActivity = String(active?.lastActivity || '').trim();
   const canConfirm = canConfirmGtelHangup({ callId, disposition, hangingUp });
   const statusLabel = ended
     ? 'Ended'
@@ -468,6 +471,17 @@ export function GtelClick2CallModal({
                   {formatGtelBalanceDisplay(active?.bonusBalance)}
                 </Text>
               </View>
+              {appName || lastActivity ? (
+                <View style={[styles.metaCell, { width: '100%' }]}>
+                  <Text style={styles.metaLabel}>App · Last activity</Text>
+                  <Text style={styles.metaValue} numberOfLines={1}>
+                    {appName || '—'}
+                    {lastActivity
+                      ? ` · ${formatDisplayDate(lastActivity) || lastActivity}`
+                      : ''}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
 

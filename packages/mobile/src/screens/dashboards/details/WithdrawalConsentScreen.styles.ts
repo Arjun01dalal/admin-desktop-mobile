@@ -1,0 +1,73 @@
+/** Styles for WithdrawalConsentScreen — shared presets from styles/common plus screen-specific keys. */
+import { makeStyles } from '../../../styles/common';
+import { colors, radius, spacing } from '../../../theme';
+
+export const styles = makeStyles({
+  filterExtras: { marginTop: spacing(2), gap: spacing(2) },
+  filterLabel: { color: colors.muted, fontSize: 11, fontWeight: '700', marginBottom: spacing(1) },
+  filterInput: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    color: colors.foreground,
+    paddingHorizontal: spacing(3),
+    paddingVertical: spacing(2.5),
+    fontSize: 14,
+  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing(1.5) },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingHorizontal: spacing(3),
+    paddingVertical: spacing(1.5),
+    backgroundColor: colors.surfaceAlt,
+  },
+  chipActive: { borderColor: colors.primary, backgroundColor: 'rgba(37,99,235,0.12)' },
+  chipText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  chipTextActive: { color: colors.primary },
+  statusTrue: { color: '#166534', backgroundColor: 'rgba(22,163,74,0.18)' },
+  statusFalse: { color: '#991b1b', backgroundColor: 'rgba(220,38,38,0.18)' },
+  cardMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  cardActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing(2),
+    marginTop: spacing(2),
+  },
+  actionBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing(3),
+    paddingVertical: spacing(2),
+    backgroundColor: colors.surfaceAlt,
+  },
+  actionBtnPrimary: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  actionBtnText: { color: colors.muted, fontWeight: '700', fontSize: 12 },
+  actionBtnTextPrimary: { color: colors.primaryForeground },
+  formSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing(4),
+  },
+  formTitle: { color: colors.foreground, fontSize: 17, fontWeight: '700', marginBottom: spacing(1) },
+  formHint: { color: colors.muted, fontSize: 12, marginBottom: spacing(2) },
+  formActions: { flexDirection: 'row', gap: spacing(2), marginTop: spacing(4) },
+  formBtnGhost: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt },
+  formMsg: { color: colors.destructive, fontSize: 12, marginTop: spacing(2) },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing(3),
+  },
+  switchLabel: { color: colors.foreground, fontSize: 13, fontWeight: '600' },
+});

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
 
 import {
   darTodayIstDate,
   mergeDaySheetWithAllotments,
-  validateBalanceImageFile,
   type BalanceType,
 } from '@astro/shared/dailyAccountReport';
 
+import { pickDarImage } from './pickDarImage';
 import type { EntryMode, UpdatedBy } from './types';
 import {
   correctDailyBalance,
@@ -127,30 +126,8 @@ export function useDarDaySheet({
   };
 
   const pickBalanceImage = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permission needed', 'Allow photo library access to attach a screenshot.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.85,
-    });
-    if (result.canceled || !result.assets?.[0]) return;
-    const asset = result.assets[0];
-    const type = asset.mimeType || 'image/jpeg';
-    const size = asset.fileSize || 0;
-    const err = validateBalanceImageFile({ type, size: size || 1 });
-    if (err && size > 0) {
-      Alert.alert('Invalid image', err);
-      return;
-    }
-    setEntryImage({
-      uri: asset.uri,
-      name: asset.fileName || `balance.${type.includes('png') ? 'png' : 'jpg'}`,
-      type,
-      size,
-    });
+    const image = await pickDarImage('balance');
+    if (image) setEntryImage(image);
   };
 
   const submitEntry = async () => {

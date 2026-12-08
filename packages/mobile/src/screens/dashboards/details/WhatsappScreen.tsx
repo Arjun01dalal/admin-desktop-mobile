@@ -36,7 +36,9 @@ import {
 import { CachedImage } from '../../../components/CachedImage';
 import { colors, spacing } from '../../../theme';
 import { secureApi } from '../../../api/client';
+import { hasPermission } from '../../../auth/permissions';
 import { ScreenFlatList } from '../../../dashboards/ui/ScreenFlatList';
+import { maskMobile } from '../../../utils/display';
 import { useWhatsappInbox } from './whatsapp/useWhatsappInbox';
 import { styles } from './WhatsappScreen.styles';
 
@@ -50,9 +52,11 @@ function Avatar({ name }: { name: string }) {
 
 const ChatCard = memo(function ChatCard({
   chat,
+  canShowMobile,
   onPress,
 }: {
   chat: ChatListItem;
+  canShowMobile: boolean;
   onPress: (phone: string) => void;
 }) {
   return (
@@ -70,7 +74,7 @@ const ChatCard = memo(function ChatCard({
           <Text style={styles.chatTime}>{formatListTime(chat.timestamp)}</Text>
         </View>
         <Text style={styles.chatPhone} numberOfLines={1}>
-          {chat.phone}
+          {maskMobile(chat.phone, canShowMobile)}
         </Text>
         <Text style={styles.chatPreview} numberOfLines={1}>
           {chat.preview || '—'}
@@ -120,6 +124,7 @@ const MessageBubble = memo(function MessageBubble({ item }: { item: WhatsappMess
 });
 
 export function WhatsappScreen() {
+  const canShowMobile = hasPermission('show_mobile');
   const inbox = useWhatsappInbox();
   const [message, setMessage] = useState('');
   const [image, setImage] = useState<string | null>(null);
@@ -223,9 +228,9 @@ export function WhatsappScreen() {
 
   const renderChat = useCallback(
     ({ item }: ListRenderItemInfo<ChatListItem>) => (
-      <ChatCard chat={item} onPress={inbox.selectChat} />
+      <ChatCard chat={item} canShowMobile={canShowMobile} onPress={inbox.selectChat} />
     ),
-    [inbox.selectChat],
+    [canShowMobile, inbox.selectChat],
   );
 
   const renderMessage = useCallback(
@@ -318,16 +323,22 @@ export function WhatsappScreen() {
           <Text style={styles.chatName} numberOfLines={1}>
             {inbox.activeProfileName}
           </Text>
-          <TouchableOpacity
-            onPress={() => {
-              void Clipboard.setStringAsync(inbox.selectedUser || '');
-              Alert.alert('Copied', 'Phone number copied');
-            }}
-          >
+          {canShowMobile ? (
+            <TouchableOpacity
+              onPress={() => {
+                void Clipboard.setStringAsync(inbox.selectedUser || '');
+                Alert.alert('Copied', 'Phone number copied');
+              }}
+            >
+              <Text style={styles.activePhone} numberOfLines={1}>
+                {inbox.selectedUser} · Copy
+              </Text>
+            </TouchableOpacity>
+          ) : (
             <Text style={styles.activePhone} numberOfLines={1}>
-              {inbox.selectedUser} · Copy
+              {maskMobile(inbox.selectedUser, false)}
             </Text>
-          </TouchableOpacity>
+          )}
         </View>
       </View>
 

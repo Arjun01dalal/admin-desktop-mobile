@@ -145,8 +145,11 @@ export function checkOf(r: Rec, key: 'checkBy' | 'crossCheckBy'): CheckMark | nu
   return v && typeof v === 'object' ? (v as CheckMark) : null;
 }
 
+/**
+ * Admin Withdrawal: first Check By removed — Cross Check alone gates lock/approve.
+ */
 export function bothChecksOk(r: Rec): boolean {
-  return Boolean(checkOf(r, 'checkBy')?.status && checkOf(r, 'crossCheckBy')?.status);
+  return Boolean(checkOf(r, 'crossCheckBy')?.status);
 }
 
 /** Desktop extractBeneficiaryAccounts parity. */

@@ -2,7 +2,13 @@
  * Shared permissions / role / nav-access logic for desktop + mobile.
  * No DOM / localStorage here — platforms pass session user (+ optional storage).
  */
-import { CALLER_HEAD_ROLE_IDS, CALLER_ROLE_IDS } from './callerRoles';
+import {
+  CALLER_HEAD_ROLE_IDS,
+  CALLER_ROLE_IDS,
+  isCallerRoleNameKey,
+  isEmpCodeScopedCallerRole,
+  normalizeCallerRoleKey,
+} from './callerRoles';
 
 /** Minimal user shape used by permission helpers (AuthUser-compatible). */
 export type PermissionUser = {
@@ -90,6 +96,14 @@ export const Permissions = {
   show_incoming_bot: 'show_incoming_bot',
   /** Caller Responsibility automation-bot summary + active users by bot. */
   show_bot_automatic_data: 'show_bot_automatic_data',
+  /** Automation Bot Calls Summary — new_user / inactive / non_performing cards. */
+  show_other_automation_call_record: 'show_other_automation_call_record',
+  /** Automation Bot Calls Summary — unique_pending_deposit cards. */
+  show_unique_pending_automation_call_record: 'show_unique_pending_automation_call_record',
+  /** Automation Bot Calls Summary — retention card (backend typo: retension). */
+  show_retension_automation_call_record: 'show_retension_automation_call_record',
+  /** Automation Bot Calls Summary — yesterday_not_today (YNT) card. */
+  show_ynt_automation_call_record: 'show_ynt_automation_call_record',
   /** Sky Talk toggle on Incoming Bot Call (admin-panel-domains Responsibilities.show_skyTalk). */
   show_skyTalk: 'show_skyTalk',
   view_live_chat: 'view_live_chat',
@@ -115,7 +129,11 @@ export const Permissions = {
   Unique_Deposit_Pending_User: 'Unique_Deposit_Pending_User',
   show_caller_wise_unique_pending: 'show_caller_wise_unique_pending',
   View_Deposits: 'View_Deposits',
+  /** Deposit → Read Notifications (app payment notification list). */
+  show_payment_notification_list: 'show_payment_notification_list',
   View_Withdrawals: 'View_Withdrawals',
+  /** Admin typo kept for API/responsibility parity. */
+  show_withdrawal_constent_record: 'show_withdrawal_constent_record',
   withdrawal_fund: 'withdrawal_fund',
   Fund_Request: 'Fund_Request',
   View_Fund_Deposit: 'View_Fund_Deposit',
@@ -713,6 +731,17 @@ export function canManageDarAllotments(
 }
 
 /**
+ * Daily Balances day-sheet — see every allotted phone (admin hasDarFullAccess).
+ * Allotment managers without full access still only see their own phones.
+ */
+export function canViewAllDarDaySheets(
+  user: PermissionUser | null = null,
+  storage?: PermissionStorage | null,
+): boolean {
+  return isFullAccessNavRole(user, storage);
+}
+
+/**
  * Push selected users into a C2C campaign (admin: add_to_dialer | show_c2c_data_upload).
  * Matches backend typo `add_to_dilaler` and dialer / C2C campaign responsibilities.
  */
@@ -725,7 +754,7 @@ export function canPushToC2cCampaign(user: PermissionUser | null | undefined): b
   );
 }
 
-/** True for plain Caller roles (not Caller Head). */
+/** True for plain Caller roles (not Caller Head). Includes caller_new_more_bot_record*. */
 export function isCallerRole(
   user: PermissionUser | null = null,
   storage?: PermissionStorage | null,
@@ -734,7 +763,10 @@ export function isCallerRole(
   if (roleId && CALLER_HEAD_ROLE_IDS.has(roleId)) return false;
   if (roleId && CALLER_ROLE_IDS.has(roleId)) return true;
   const name = getRoleName(user, storage);
-  return roleNameVariants(name).some((v) => v === 'caller' || v === 'caller_new');
+  if (isEmpCodeScopedCallerRole(roleId, name)) return true;
+  return roleNameVariants(name).some(
+    (v) => isCallerRoleNameKey(v) || isCallerRoleNameKey(normalizeCallerRoleKey(v)),
+  );
 }
 
 /** Laxmi / admin-panel-domains: "User & Coin" — Deposit list is pending-only. */
@@ -891,6 +923,38 @@ export function canShowUniqueDepositEmpCode(
   const mobile = String(user?.mobile || storage?.getItem?.('mobile') || '').trim();
   if (UNIQUE_DEPOSIT_EMPCODE_MOBILES.has(mobile)) return true;
   return isSosExemptRole(user, storage);
+}
+
+/**
+ * Automation Bot Calls Summary card visibility flags
+ * (admin-panel-domains show_*_automation_call_record).
+ */
+export type AutomationCallRecordAccess = {
+  ynt: boolean;
+  retention: boolean;
+  uniquePending: boolean;
+  other: boolean;
+  /** True when any of the four call-record responsibilities is granted. */
+  any: boolean;
+};
+
+export function getAutomationCallRecordAccess(
+  user: PermissionUser | null = null,
+): AutomationCallRecordAccess {
+  const ynt = hasPermission(Permissions.show_ynt_automation_call_record, user);
+  const retention = hasPermission(Permissions.show_retension_automation_call_record, user);
+  const uniquePending = hasPermission(
+    Permissions.show_unique_pending_automation_call_record,
+    user,
+  );
+  const other = hasPermission(Permissions.show_other_automation_call_record, user);
+  return {
+    ynt,
+    retention,
+    uniquePending,
+    other,
+    any: ynt || retention || uniquePending || other,
+  };
 }
 
 /**

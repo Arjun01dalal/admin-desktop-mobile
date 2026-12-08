@@ -4,11 +4,13 @@ import { Alert, Linking } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  BREAK_BLOCK_MESSAGE,
   CALLER_ROLE_IDS,
   DEFAULT_GTEL_PAGE_SIZE,
-  EMPCODE_LIST_FILTER_ROLE_ID,
   buildGtelCxSummaryCounts,
+  isEmpCodeScopedCallerRole,
   emptyGtelFilters,
+  ensureCallerBreakStatus,
   extractGtelCallById,
   extractGtelDispositions,
   extractGtelExtensions,
@@ -23,10 +25,12 @@ import {
   canShowGtelMobile,
   gtelCallMatchesStatus,
   gtelSummaryCountForStatus,
+  isCallerOnBreak,
   isGtelFlaggedCall,
   maskGtelPhone,
   pickGtelRecordingUrl,
   sanitizeGtelPhone,
+  subscribeCallerBreak,
   type GtelCall,
   type GtelFilters,
   type GtelStatusFilter,
@@ -34,7 +38,13 @@ import {
 } from '@astro/shared';
 import { queryKeys } from '../../../../api/queryKeys';
 import { secureApi } from '../../../../api/client';
-import { hasPermission, isCallerRole, isFullAccessNavRole } from '../../../../auth/permissions';
+import {
+  getRoleName,
+  hasPermission,
+  isCallerRole,
+  isFullAccessNavRole,
+} from '../../../../auth/permissions';
+import { fetchBreakStatus } from '../callerDashboard/breakApi';
 import { canShowGtelC2c, type GtelC2cTarget } from '../../../../components/GtelClick2CallModal';
 import { useScreenQuery } from '../../../../hooks/useScreenQuery';
 import { getStoredUser } from '../../../../lib/webShim';
@@ -56,8 +66,10 @@ export function useGtelCalls() {
   const loginEmpCode = String(admin?.empCode || '').trim();
   const loginExtensionId = getNumericExtension(admin?.extensionId);
   const roleId = String(admin?.Role_ID || '');
-  const isCallerNew = roleId === EMPCODE_LIST_FILTER_ROLE_ID;
-  const isCaller = CALLER_ROLE_IDS.has(roleId) || isCallerRole(admin);
+  const roleName = getRoleName(admin);
+  // caller_new + caller_new_more_bot_record* — lock lists to own empCode.
+  const isCallerNew = isEmpCodeScopedCallerRole(roleId, roleName);
+  const isCaller = CALLER_ROLE_IDS.has(roleId) || isCallerRole(admin) || isCallerNew;
   const shouldLockEmpCode = isCallerNew && Boolean(loginEmpCode);
   const canShowRecording = !isCaller;
   const canShowPersonalConnect = !isCaller;
@@ -69,6 +81,16 @@ export function useGtelCalls() {
     typeof routeParams.empCode === 'string' ? routeParams.empCode.trim() : '';
   /** Opened via Caller Dashboard → Calls — hide Dashboard / Call Start / Call. */
   const hideHeroActions = routeParams.hideHeroActions === true;
+  const [onBreak, setOnBreak] = useState(() => isCallerOnBreak());
+
+  useEffect(() => {
+    if (!isCaller) return;
+    setOnBreak(isCallerOnBreak());
+    const unsubscribe = subscribeCallerBreak(() => setOnBreak(isCallerOnBreak()));
+    void ensureCallerBreakStatus(fetchBreakStatus).then((value) => setOnBreak(value));
+    return unsubscribe;
+  }, [isCaller]);
+
   const initialEmp = shouldLockEmpCode ? loginEmpCode : routeEmp;
   const [draft, setDraft] = useState<GtelFilters>(() => ({
     ...emptyGtelFilters(routeFrom || today, initialEmp),
@@ -416,20 +438,29 @@ export function useGtelCalls() {
     }
   }, [flaggedMedia?.call]);
 
-  const startC2c = useCallback((call: GtelCall) => {
-    const phone = sanitizeGtelPhone(call.phoneNumber);
-    if (!phone) {
-      Alert.alert('Call', 'Phone number not found');
-      return;
-    }
-    setC2cTarget({
-      phoneNumber: phone,
-      userId: getGtelDpiId(call) !== '—' ? getGtelDpiId(call) : undefined,
-      userName: getGtelUsername(call) !== '—' ? getGtelUsername(call) : undefined,
-      appName: getGtelAppName(call) !== '—' ? getGtelAppName(call) : undefined,
-      lastActivity: formatGtelTs(getGtelLastActivityRaw(call)),
-    });
-  }, []);
+  const startC2c = useCallback(
+    async (call: GtelCall) => {
+      const breakNow = await ensureCallerBreakStatus(fetchBreakStatus);
+      if (breakNow || isCallerOnBreak()) {
+        setOnBreak(true);
+        Alert.alert('On Break', BREAK_BLOCK_MESSAGE);
+        return;
+      }
+      const phone = sanitizeGtelPhone(call.phoneNumber);
+      if (!phone) {
+        Alert.alert('Call', 'Phone number not found');
+        return;
+      }
+      setC2cTarget({
+        phoneNumber: phone,
+        userId: getGtelDpiId(call) !== '—' ? getGtelDpiId(call) : undefined,
+        userName: getGtelUsername(call) !== '—' ? getGtelUsername(call) : undefined,
+        appName: getGtelAppName(call) !== '—' ? getGtelAppName(call) : undefined,
+        lastActivity: formatGtelTs(getGtelLastActivityRaw(call)),
+      });
+    },
+    [],
+  );
 
   const searchManualUsers = useCallback(async () => {
     const phone = sanitizeGtelPhone(manualPhone);
@@ -563,6 +594,8 @@ export function useGtelCalls() {
     canShowC2c,
     canShowGtelDashboard,
     canShowRecording,
+    isCaller,
+    onBreak,
     shouldLockEmpCode,
     loginEmpCode,
     draft,

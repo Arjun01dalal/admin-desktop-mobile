@@ -3,6 +3,8 @@ import { Text, TouchableOpacity, View } from 'react-native';
 
 import { formatBalanceAmount } from '@astro/shared/dailyAccountReport';
 
+import { hasPermission } from '../../../../auth/permissions';
+import { maskMobile } from '../../../../utils/display';
 import type { BankAccount, DaySheetItem, MidAllotment, MidRecord } from './api';
 import { styles } from './DailyAccountReportScreen.styles';
 import { daySheetStatusTone } from './helpers';
@@ -11,9 +13,13 @@ import type { EntryMode } from './types';
 export function DaySheetRow({
   row,
   onEntry,
+  onLedger,
+  onRequest,
 }: {
   row: DaySheetItem;
   onEntry: (row: DaySheetItem, mode: EntryMode) => void;
+  onLedger: (row: DaySheetItem) => void;
+  onRequest?: (row: DaySheetItem) => void;
 }) {
   const tone = daySheetStatusTone(row);
   return (
@@ -29,6 +35,9 @@ export function DaySheetRow({
         Open: {formatBalanceAmount(row.open?.amount)} · Close: {formatBalanceAmount(row.close?.amount)}
       </Text>
       <View style={styles.rowActions}>
+        <TouchableOpacity style={styles.smallBtn} onPress={() => onLedger(row)}>
+          <Text style={styles.smallBtnText}>Ledger</Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.smallBtn, styles.smallBtnPrimary]}
           onPress={() => onEntry(row, 'open')}
@@ -44,6 +53,11 @@ export function DaySheetRow({
         {row.open || row.close ? (
           <TouchableOpacity style={styles.smallBtn} onPress={() => onEntry(row, 'correct')}>
             <Text style={styles.smallBtnText}>Correct</Text>
+          </TouchableOpacity>
+        ) : null}
+        {onRequest ? (
+          <TouchableOpacity style={styles.smallBtn} onPress={() => onRequest(row)}>
+            <Text style={styles.smallBtnText}>Request</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -64,11 +78,12 @@ export function BankRow({ row, onPress }: { row: BankAccount; onPress: () => voi
 }
 
 export function MidRow({ row, onPress }: { row: MidRecord; onPress: () => void }) {
+  const canShowMobile = hasPermission('show_mobile');
   return (
     <TouchableOpacity style={styles.card} onPress={onPress}>
       <Text style={styles.cardTitle}>{row.mid}</Text>
       <Text style={styles.cardMeta}>
-        {row.displayName || '—'} · {row.phoneNumber || '—'}
+        {row.displayName || '—'} · {maskMobile(row.phoneNumber, canShowMobile)}
       </Text>
       <Text style={styles.cardMeta}>
         {row.bankLabel || row.bankAccountId} · {row.status || 'active'}

@@ -23,7 +23,7 @@ import {
   View,
   type ListRenderItemInfo,
 } from 'react-native';
-import { MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
+import { MaterialCommunityIcons, FontAwesome5, MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import {
   appCodeForName,
@@ -40,7 +40,12 @@ import {
 import { colors } from '../../../theme';
 import { ScreenFlatList } from '../../../dashboards/ui/ScreenFlatList';
 import { secureApi } from '../../../api/client';
-import { getSessionUser, hasPermission, isUserCoinRole } from '../../../auth/permissions';
+import {
+  Permissions,
+  getSessionUser,
+  hasPermission,
+  isUserCoinRole,
+} from '../../../auth/permissions';
 import {
   canShowGtelC2c,
   GtelClick2CallModal,
@@ -88,10 +93,32 @@ type DepositRow = {
   upiId?: string;
   userUpiId?: string;
   updatedBy?: { name?: string } | string;
+  updatedByName?: string;
+  updatedTime?: string;
+  uniqueKey?: string;
+  lastActivity?: string;
   oldMultipleNames?: string[];
   checkBy?: CheckPerson;
   crossCheckBy?: CheckPerson;
 };
+
+function depositApproverName(row: DepositRow): string {
+  const named = String(row.updatedByName || '').trim();
+  if (named) return named;
+  if (typeof row.updatedBy === 'object') return String(row.updatedBy?.name || '').trim();
+  return String(row.updatedBy || '').trim();
+}
+
+function isDepositApprovedStatus(status?: string): boolean {
+  const s = String(status || '').toLowerCase();
+  return s === 'approved' || s === 'success' || s === 'approved-clr';
+}
+
+function depositApprovedAt(row: DepositRow): string | undefined {
+  if (!isDepositApprovedStatus(row.status)) return undefined;
+  const ts = row.updatedOn || row.updatedTime || row.lastActivity;
+  return ts ? String(ts) : undefined;
+}
 
 function formatCheckPerson(p?: CheckPerson): string {
   if (!p?.name) return '—';
@@ -176,6 +203,7 @@ export function DepositScreen() {
   const canShowMobile = hasPermission('show_mobile');
   const canWhatsApp = hasPermission('whatsapp_icon');
   const canPencil = hasPermission('Deposit_Pensil');
+  const canShowNotifications = hasPermission(Permissions.show_payment_notification_list);
   // Read once — getSessionUser returns a fresh object each call.
   const admin = useMemo(() => getSessionUser() as { _id?: string; name?: string } | null, []);
   const canShowC2c = canShowGtelC2c(admin);
@@ -201,6 +229,7 @@ export function DepositScreen() {
   const [utrDraft, setUtrDraft] = useState('');
   const [appliedUtr, setAppliedUtr] = useState('');
   const [midPickerOpen, setMidPickerOpen] = useState(false);
+  const [midPickerTarget, setMidPickerTarget] = useState<'filter' | 'settle'>('settle');
   const [midPickerQuery, setMidPickerQuery] = useState('');
   /** User & Coin — Deposit list is locked to Pending only (Laxmi parity). */
   const pendingOnly = isUserCoinRole();
@@ -620,6 +649,7 @@ export function DepositScreen() {
       { label: 'Mobile', value: maskMobile(r.userMobile || r.mobile, canShowMobile) },
       { label: 'App', value: display(appCodeForName(r.clientName) || r.clientName) },
       { label: 'Amount', value: formatIN(r.amount) },
+      { label: 'Unique Key', value: display(r.uniqueKey), multiline: true },
       { label: 'Payment Method', value: display(r.paymentGatewayName || r.paymentType) },
       { label: 'Status', value: display(r.status), badgeColor: statusBadge(r.status) },
       { label: 'Order Id', value: display(r.orderId), multiline: true },
@@ -643,8 +673,18 @@ export function DepositScreen() {
       { label: 'Created', value: formatDateTime(r.createdOn) },
       { label: 'Updated', value: formatDateTime(r.updatedOn) },
       {
-        label: 'Updated By',
-        value: display(typeof r.updatedBy === 'string' ? r.updatedBy : r.updatedBy?.name),
+        label: 'Approved By',
+        value: isDepositApprovedStatus(r.status)
+          ? (() => {
+              const name = depositApproverName(r);
+              const when = formatDateTime(depositApprovedAt(r));
+              if (!name && when === '—') return '—';
+              if (!name) return when;
+              if (when === '—') return name;
+              return `${name} · ${when}`;
+            })()
+          : '—',
+        multiline: true,
       },
       { label: 'Check By', value: formatCheckPerson(r.checkBy), multiline: true },
       { label: 'Cross Check By', value: formatCheckPerson(r.crossCheckBy), multiline: true },
@@ -821,15 +861,49 @@ export function DepositScreen() {
 
   const listHeader = (
     <>
-      <Text style={styles.title}>Deposit</Text>
-      <Text style={styles.sub}>
-        {appliedUtr.trim()
-          ? `UTR: ${appliedUtr.trim()}`
-          : allData
-            ? 'All data'
-            : `${startDate} → ${endDate}`}{' '}
-        · Total: {total.toLocaleString('en-IN')}
-      </Text>
+      <View style={styles.titleRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Deposit</Text>
+          <Text style={styles.sub}>
+            {appliedUtr.trim()
+              ? `UTR: ${appliedUtr.trim()}`
+              : allData
+                ? 'All data'
+                : `${startDate} → ${endDate}`}{' '}
+            · Total: {total.toLocaleString('en-IN')}
+          </Text>
+        </View>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={styles.headerIconBtn}
+            accessibilityLabel="Bank statement customer lookup"
+            onPress={() => navigation.navigate('/deposit/bank-statement-lookup')}
+          >
+            <MaterialIcons name="account-balance" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerIconBtn}
+            accessibilityLabel="Deposit withdrawal links"
+            onPress={() => navigation.navigate('/deposit/deposit-withdrawal-links')}
+          >
+            <MaterialIcons name="link" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          {canShowNotifications ? (
+            <TouchableOpacity
+              style={styles.notifBtn}
+              accessibilityLabel="Read notifications"
+              onPress={() =>
+                navigation.navigate('/deposit/app-notifications', {
+                  startDate,
+                  endDate,
+                })
+              }
+            >
+              <MaterialIcons name="notifications-active" size={20} color="#ed6c02" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
 
       <View style={styles.utrSearchRow}>
         <TextInput
@@ -879,6 +953,7 @@ export function DepositScreen() {
           { key: 'empCode', label: 'Emp Code' },
           { key: 'amount', label: 'Amount' },
           { key: 'orderId', label: 'Order Id' },
+          { key: 'uniqueKey', label: 'Unique Key' },
         ]}
         searchField={searchField}
         onSearchFieldChange={setSearchField}
@@ -913,36 +988,23 @@ export function DepositScreen() {
       </ScrollView>
 
       {mids.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipsRow}
-        >
+        <View style={styles.midFilterRow}>
           <Text style={styles.chipsLabel}>MID</Text>
           <TouchableOpacity
-            style={[styles.chip, !midFilter && styles.chipActive]}
+            style={styles.midFilterBtn}
             onPress={() => {
-              if (appliedUtr.trim()) clearUtrSearch();
-              setMidFilter('');
-              setPage(1);
+              setMidPickerTarget('filter');
+              setMidPickerQuery('');
+              setMidPickerOpen(true);
             }}
+            accessibilityLabel="Select MID filter"
           >
-            <Text style={[styles.chipText, !midFilter && styles.chipTextActive]}>All</Text>
+            <Text style={styles.midFilterBtnText} numberOfLines={1}>
+              {midFilter || 'All MIDs'}
+            </Text>
+            <Text style={styles.midSelectChevron}>▾</Text>
           </TouchableOpacity>
-          {mids.map((m) => (
-            <TouchableOpacity
-              key={m}
-              style={[styles.chip, midFilter === m && styles.chipActive]}
-              onPress={() => {
-                if (appliedUtr.trim()) clearUtrSearch();
-                setMidFilter((prev) => (prev === m ? '' : m));
-                setPage(1);
-              }}
-            >
-              <Text style={[styles.chipText, midFilter === m && styles.chipTextActive]}>{m}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        </View>
       ) : null}
 
       {error ? (
@@ -1056,6 +1118,7 @@ export function DepositScreen() {
                 <TouchableOpacity
                   style={styles.midSelectBtn}
                   onPress={() => {
+                    setMidPickerTarget('settle');
                     setMidPickerQuery('');
                     setMidPickerOpen(true);
                   }}
@@ -1183,7 +1246,9 @@ export function DepositScreen() {
       >
         <View style={styles.pickerBackdrop}>
           <View style={styles.pickerCard}>
-            <Text style={styles.pickerTitle}>Select MID</Text>
+            <Text style={styles.pickerTitle}>
+              {midPickerTarget === 'filter' ? 'Filter by MID' : 'Select MID'}
+            </Text>
             <TextInput
               style={styles.pickerSearch}
               value={midPickerQuery}
@@ -1199,20 +1264,44 @@ export function DepositScreen() {
               style={styles.pickerList}
               keyboardShouldPersistTaps="handled"
             >
-              {filteredMids.map((m) => (
+              {midPickerTarget === 'filter' ? (
                 <TouchableOpacity
-                  key={m}
-                  style={[styles.pickerRow, sMid === m && styles.pickerRowActive]}
+                  style={[styles.pickerRow, !midFilter && styles.pickerRowActive]}
                   onPress={() => {
-                    setSMid(m);
+                    if (appliedUtr.trim()) clearUtrSearch();
+                    setMidFilter('');
+                    setPage(1);
                     setMidPickerOpen(false);
                   }}
                 >
-                  <Text style={[styles.pickerRowText, sMid === m && styles.pickerRowTextActive]}>
-                    {m}
+                  <Text style={[styles.pickerRowText, !midFilter && styles.pickerRowTextActive]}>
+                    All MIDs
                   </Text>
                 </TouchableOpacity>
-              ))}
+              ) : null}
+              {filteredMids.map((m) => {
+                const active = midPickerTarget === 'filter' ? midFilter === m : sMid === m;
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    style={[styles.pickerRow, active && styles.pickerRowActive]}
+                    onPress={() => {
+                      if (midPickerTarget === 'filter') {
+                        if (appliedUtr.trim()) clearUtrSearch();
+                        setMidFilter(m);
+                        setPage(1);
+                      } else {
+                        setSMid(m);
+                      }
+                      setMidPickerOpen(false);
+                    }}
+                  >
+                    <Text style={[styles.pickerRowText, active && styles.pickerRowTextActive]}>
+                      {m}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
             <TouchableOpacity style={styles.pickerClose} onPress={() => setMidPickerOpen(false)}>
               <Text style={styles.pickerCloseText}>Close</Text>
@@ -1255,6 +1344,10 @@ const DepositCard = memo(function DepositCard({
   const canApprove = canEditDeposit(r, canPencil);
   const badge = statusBadge(r.status);
   const showChecks = canShowCheckAction(r, canPencil);
+  const uniqueKey = String(r.uniqueKey || '').trim();
+  const showApprovedBy = isDepositApprovedStatus(r.status);
+  const approver = showApprovedBy ? depositApproverName(r) : '';
+  const approvedWhen = showApprovedBy ? formatDateTime(depositApprovedAt(r)) : '—';
 
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.75} onPress={onOpenSheet}>
@@ -1278,7 +1371,20 @@ const DepositCard = memo(function DepositCard({
           ) : null}
         </View>
       </View>
-      <Text style={styles.cardAmount}>₹ {formatIN(r.amount)}</Text>
+      <View style={styles.cardAmountRow}>
+        <Text style={styles.cardAmount}>₹ {formatIN(r.amount)}</Text>
+        {uniqueKey ? (
+          <Text style={styles.cardUniqueKey} selectable>
+            {uniqueKey}
+          </Text>
+        ) : null}
+      </View>
+      {approver || approvedWhen !== '—' ? (
+        <Text style={styles.cardApprovedBy} numberOfLines={2}>
+          {approver || '—'}
+          {approvedWhen !== '—' ? ` · ${approvedWhen}` : ''}
+        </Text>
+      ) : null}
       <View style={styles.cardGrid}>
         <View style={styles.cardCell}>
           <Text style={styles.cardLabel}>Emp Code</Text>

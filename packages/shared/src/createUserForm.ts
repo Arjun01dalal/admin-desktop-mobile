@@ -13,6 +13,11 @@ export type CreateUserForm = {
   master: boolean;
   /** SubAdmin create only — when true, payload includes isBot: true. */
   isBot: boolean;
+  /**
+   * User create only — testing accounts skip wallet OTP before create.
+   * Live (false) keeps the normal OTP flow.
+   */
+  isTesting: boolean;
 };
 
 export type CreateUserFormErrors = Partial<Record<keyof CreateUserForm | 'otp', string>>;
@@ -27,11 +32,19 @@ export const EMPTY_CREATE_USER_FORM: CreateUserForm = {
   city: '',
   master: false,
   isBot: false,
+  isTesting: false,
 };
 
-/** Normal users need OTP; SubAdmin and Master skip OTP. */
-export function createUserRequiresOtp(mode: CreateUserMode, master: boolean): boolean {
-  return mode !== 'admin' && !master;
+/**
+ * Normal live users need OTP.
+ * SubAdmin, Master, and Testing users skip OTP.
+ */
+export function createUserRequiresOtp(
+  mode: CreateUserMode,
+  master: boolean,
+  isTesting = false,
+): boolean {
+  return mode !== 'admin' && !master && !isTesting;
 }
 
 export function validateCreateUserForm(
@@ -101,6 +114,7 @@ export function buildCreateUserPayload(
     state: form.state.trim(),
     city: form.city.trim(),
     master: form.master,
+    isTesting: form.isTesting,
   };
 
   if (creatorId || creatorName) {
@@ -119,7 +133,7 @@ export function buildCreateUserPayload(
 function omitEmpty(raw: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(raw).filter(([key, value]) => {
-      if (key === 'master' || key === 'isBot') return value === true;
+      if (key === 'master' || key === 'isBot' || key === 'isTesting') return value === true;
       if (value && typeof value === 'object') return Object.keys(value as object).length > 0;
       return String(value ?? '').trim() !== '';
     }),

@@ -43,11 +43,13 @@
     "./c2cCampaign": "./src/c2cCampaign.ts",
     "./rowComments": "./src/rowComments.ts",
     "./withdrawalFund": "./src/withdrawalFund.ts",
+    "./withdrawalConsent": "./src/withdrawalConsent.ts",
     "./withdrawalBifurcation": "./src/withdrawalBifurcation.ts",
     "./uniquePendingDeposit": "./src/uniquePendingDeposit.ts",
     "./depositProvidersLists": "./src/depositProvidersLists.ts",
     "./finalBook": "./src/finalBook.ts",
     "./fundsRequest": "./src/fundsRequest.ts",
+    "./automationBotCalls": "./src/automationBotCalls.ts",
     "./opsDashboard": "./src/opsDashboard/index.ts",
     "./dailyAccountReport": "./src/dailyAccountReport.ts"
   },

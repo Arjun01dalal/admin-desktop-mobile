@@ -232,6 +232,7 @@ export function WithdrawalScreen() {
     openBotReport,
     openAddBene,
     doCheck,
+    setDelayReason,
     txnIdOf,
     totalPages,
     page,
@@ -438,11 +439,13 @@ export function WithdrawalScreen() {
             actionBusy={actionBusy}
             addBeneBusy={addBeneBusy}
             canAddBeneficiary={perms.actions}
+            canDelay={perms.canDelay}
             canShowC2c={canShowC2c}
             onC2cCall={openC2cCall}
             onBotReport={openBotReport}
             onAddBeneficiary={openAddBene}
             onCheck={doCheck}
+            onSetDelayReason={setDelayReason}
           />
         )}
       />
