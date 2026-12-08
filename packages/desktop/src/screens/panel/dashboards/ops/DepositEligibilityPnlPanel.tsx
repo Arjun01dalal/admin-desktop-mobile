@@ -1,6 +1,6 @@
 /**
  * Dashboard control for deposit eligibility PnL gate.
- * GET/PUT /config/depositEligibility.pnlConfig
+ * GET/PUT /User/deposit-eligibility-config
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
@@ -36,6 +36,7 @@ import { orangeBtnSx } from '@/screens/panel/transactions/shared';
 const DEFAULT_CONFIG: DepositEligibilityPnlConfig = {
   enabled: false,
   pnlThreshold: 250_000,
+  skipPnlForSattaMatkaPlayers: false,
 };
 
 const secondaryBtnSx = {
@@ -55,7 +56,15 @@ export function DepositEligibilityPnlPanel() {
   const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState<DepositEligibilityPnlConfig>(DEFAULT_CONFIG);
   const [draftEnabled, setDraftEnabled] = useState(DEFAULT_CONFIG.enabled);
+  const [draftSkipSatta, setDraftSkipSatta] = useState(DEFAULT_CONFIG.skipPnlForSattaMatkaPlayers);
   const [draftThreshold, setDraftThreshold] = useState(String(DEFAULT_CONFIG.pnlThreshold));
+
+  const applyParsed = useCallback((parsed: DepositEligibilityPnlConfig) => {
+    setConfig(parsed);
+    setDraftEnabled(parsed.enabled);
+    setDraftSkipSatta(parsed.skipPnlForSattaMatkaPlayers);
+    setDraftThreshold(String(parsed.pnlThreshold));
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,16 +74,13 @@ export function DepositEligibilityPnlPanel() {
         toast.error(res.message || 'Failed to load PnL config');
         return;
       }
-      const parsed = parseDepositEligibilityPnlConfig(res.data) || DEFAULT_CONFIG;
-      setConfig(parsed);
-      setDraftEnabled(parsed.enabled);
-      setDraftThreshold(String(parsed.pnlThreshold));
+      applyParsed(parseDepositEligibilityPnlConfig(res.data) || DEFAULT_CONFIG);
     } catch {
       toast.error('Failed to load PnL config');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyParsed]);
 
   useEffect(() => {
     void load();
@@ -82,6 +88,7 @@ export function DepositEligibilityPnlPanel() {
 
   const openModal = () => {
     setDraftEnabled(config.enabled);
+    setDraftSkipSatta(config.skipPnlForSattaMatkaPlayers);
     setDraftThreshold(String(config.pnlThreshold));
     setOpen(true);
   };
@@ -98,8 +105,19 @@ export function DepositEligibilityPnlPanel() {
 
   const dirty = useMemo(() => {
     if (!Number.isFinite(parsedDraftThreshold)) return true;
-    return draftEnabled !== config.enabled || parsedDraftThreshold !== config.pnlThreshold;
-  }, [config.enabled, config.pnlThreshold, draftEnabled, parsedDraftThreshold]);
+    return (
+      draftEnabled !== config.enabled ||
+      draftSkipSatta !== config.skipPnlForSattaMatkaPlayers ||
+      parsedDraftThreshold !== config.pnlThreshold
+    );
+  }, [
+    config.enabled,
+    config.pnlThreshold,
+    config.skipPnlForSattaMatkaPlayers,
+    draftEnabled,
+    draftSkipSatta,
+    parsedDraftThreshold,
+  ]);
 
   const save = async () => {
     if (!Number.isFinite(parsedDraftThreshold)) {
@@ -109,6 +127,7 @@ export function DepositEligibilityPnlPanel() {
     const next: DepositEligibilityPnlConfig = {
       enabled: draftEnabled,
       pnlThreshold: parsedDraftThreshold,
+      skipPnlForSattaMatkaPlayers: draftSkipSatta,
     };
     setSaving(true);
     try {
@@ -120,10 +139,7 @@ export function DepositEligibilityPnlPanel() {
         toast.error(res.message || 'Failed to save PnL config');
         return;
       }
-      const parsed = parseDepositEligibilityPnlConfig(res.data) || next;
-      setConfig(parsed);
-      setDraftEnabled(parsed.enabled);
-      setDraftThreshold(String(parsed.pnlThreshold));
+      applyParsed(parseDepositEligibilityPnlConfig(res.data) || next);
       toast.success(res.message || 'PnL config saved');
       setOpen(false);
     } finally {
@@ -193,6 +209,16 @@ export function DepositEligibilityPnlPanel() {
                       label={`Threshold ${formatPnlThresholdLabel(config.pnlThreshold)}`}
                       sx={{ fontWeight: 700 }}
                     />
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={
+                        config.skipPnlForSattaMatkaPlayers
+                          ? 'Skip Satta/Matka'
+                          : 'Include Satta/Matka'
+                      }
+                      sx={{ fontWeight: 700 }}
+                    />
                   </>
                 )}
               </Stack>
@@ -241,6 +267,7 @@ export function DepositEligibilityPnlPanel() {
               <Typography variant="body2" fontWeight={700} sx={{ mt: 0.25 }}>
                 {config.enabled ? 'Enabled' : 'Disabled'} ·{' '}
                 {formatPnlThresholdLabel(config.pnlThreshold)}
+                {config.skipPnlForSattaMatkaPlayers ? ' · Skip Satta/Matka' : ''}
               </Typography>
             </Box>
 
@@ -260,6 +287,28 @@ export function DepositEligibilityPnlPanel() {
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     When on, deposits can be blocked above the threshold.
+                  </Typography>
+                </Box>
+              }
+              sx={{ alignItems: 'flex-start', ml: 0, gap: 1 }}
+            />
+
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={draftSkipSatta}
+                  onChange={(e) => setDraftSkipSatta(e.target.checked)}
+                  color="warning"
+                  disabled={saving}
+                />
+              }
+              label={
+                <Box>
+                  <Typography fontWeight={700} fontSize={14}>
+                    Skip PnL for Satta/Matka players
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    When on, Satta/Matka players are not blocked by this PnL gate.
                   </Typography>
                 </Box>
               }

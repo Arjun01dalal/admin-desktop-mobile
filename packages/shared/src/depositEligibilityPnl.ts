@@ -1,8 +1,9 @@
-/** Deposit eligibility PnL config — GET/PUT /config/depositEligibility.pnlConfig */
+/** Deposit eligibility PnL config — GET/PUT /User/deposit-eligibility-config */
 
 export type DepositEligibilityPnlConfig = {
   enabled: boolean;
   pnlThreshold: number;
+  skipPnlForSattaMatkaPlayers: boolean;
 };
 
 export const DEPOSIT_ELIGIBILITY_PNL_PRESETS = [
@@ -23,6 +24,16 @@ function num(value: unknown): number | null {
     return Number.isFinite(n) ? n : null;
   }
   return null;
+}
+
+function bool(value: unknown, fallback = false): boolean {
+  if (typeof value === 'boolean') return value;
+  const raw = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  if (raw === 'true' || raw === '1' || raw === 'yes') return true;
+  if (raw === 'false' || raw === '0' || raw === 'no') return false;
+  return fallback;
 }
 
 function pickConfigObject(data: unknown): Record<string, unknown> | null {
@@ -55,7 +66,7 @@ function pickConfigObject(data: unknown): Record<string, unknown> | null {
   return fromValue || fromDataValue || fromPayloadValue || fromData || fromPayload || root;
 }
 
-/** Normalize API payloads into `{ enabled, pnlThreshold }`. */
+/** Normalize API payloads into `{ enabled, pnlThreshold, skipPnlForSattaMatkaPlayers }`. */
 export function parseDepositEligibilityPnlConfig(
   data: unknown,
 ): DepositEligibilityPnlConfig | null {
@@ -63,24 +74,29 @@ export function parseDepositEligibilityPnlConfig(
   if (!obj) return null;
   const threshold = num(obj.pnlThreshold ?? obj.threshold ?? obj.pnl);
   if (threshold == null) return null;
-  const enabledRaw = obj.enabled ?? obj.isEnabled ?? obj.active;
-  const enabled =
-    typeof enabledRaw === 'boolean'
-      ? enabledRaw
-      : String(enabledRaw ?? '')
-          .trim()
-          .toLowerCase() === 'true';
-  return { enabled, pnlThreshold: Math.max(0, Math.round(threshold)) };
+  const enabled = bool(obj.enabled ?? obj.isEnabled ?? obj.active, false);
+  const skipPnlForSattaMatkaPlayers = bool(
+    obj.skipPnlForSattaMatkaPlayers ??
+      obj.skipPnlForSatta ??
+      obj.skipSattaMatkaPlayers ??
+      obj.skipSattaMatka,
+    false,
+  );
+  return {
+    enabled,
+    pnlThreshold: Math.max(0, Math.round(threshold)),
+    skipPnlForSattaMatkaPlayers,
+  };
 }
 
+/** PUT body for /User/deposit-eligibility-config */
 export function buildDepositEligibilityPnlPayload(
   config: DepositEligibilityPnlConfig,
-): { value: DepositEligibilityPnlConfig } {
+): DepositEligibilityPnlConfig {
   return {
-    value: {
-      enabled: Boolean(config.enabled),
-      pnlThreshold: Math.max(0, Math.round(Number(config.pnlThreshold) || 0)),
-    },
+    enabled: Boolean(config.enabled),
+    pnlThreshold: Math.max(0, Math.round(Number(config.pnlThreshold) || 0)),
+    skipPnlForSattaMatkaPlayers: Boolean(config.skipPnlForSattaMatkaPlayers),
   };
 }
 

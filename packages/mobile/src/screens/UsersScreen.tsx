@@ -19,6 +19,7 @@ import {
   View,
   type ListRenderItemInfo,
 } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { appCodeForName } from '@astro/shared';
 import { BALANCE_RANGE_OPTIONS, USER_TYPES, type UserType } from '@astro/shared/userTypes';
 import { colors } from '../theme';
@@ -472,11 +473,21 @@ export function UsersScreen() {
           <Text style={styles.title}>Users</Text>
           <Text style={styles.sub}>Total: {total.toLocaleString('en-IN')}</Text>
         </View>
-        {canCreate ? (
-          <TouchableOpacity style={styles.createBtn} onPress={() => setCreateOpen(true)}>
-            <Text style={styles.createBtnText}>＋ Create</Text>
+        <View style={styles.headActions}>
+          <TouchableOpacity
+            style={styles.gatewayBtn}
+            onPress={() => navigation.navigate('/gateway-eligible-users')}
+            accessibilityLabel="Gateway eligible users"
+            hitSlop={8}
+          >
+            <MaterialIcons name="hub" size={18} color={colors.primary} />
           </TouchableOpacity>
-        ) : null}
+          {canCreate ? (
+            <TouchableOpacity style={styles.createBtn} onPress={() => setCreateOpen(true)}>
+              <Text style={styles.createBtnText}>＋ Create</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
 
       <ScrollView

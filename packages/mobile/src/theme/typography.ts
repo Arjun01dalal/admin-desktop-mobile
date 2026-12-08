@@ -73,7 +73,7 @@ export function mapStyleSheetFonts<T extends Record<string, object>>(styles: T):
 }
 
 /** Drop-in StyleSheet.create that forces Inter on text styles. */
-export function createAppStyleSheet<T extends Record<string, object>>(styles: T): T {
+export function createAppStyleSheet<const T extends Record<string, object>>(styles: T): T {
   // Lazy require keeps vitest from loading react-native's Flow entry.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { StyleSheet } = require('react-native') as {

@@ -5,7 +5,11 @@
 export function getBackPath(pathname: string): string | null {
   // User Report mounts its section dropdown beside this Back via BackRowActions.
   if (pathname.startsWith('/users/report/')) return '/users';
-  if (pathname === '/bonus-wallet-referral-earning' || pathname === '/user_exposure') {
+  if (
+    pathname === '/bonus-wallet-referral-earning' ||
+    pathname === '/user_exposure' ||
+    pathname === '/gateway-eligible-users'
+  ) {
     return '/users';
   }
   if (pathname.startsWith('/player-activity/details')) return '/player-activity';

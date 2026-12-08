@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import TuneIcon from '@mui/icons-material/Tune';
 import {
@@ -15,6 +16,7 @@ import {
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { CLIENT_NAMES, appCodeForName } from '@/constants/clientNames';
@@ -94,6 +96,8 @@ export type UsersToolbarProps = {
   c2cUserIds?: string[];
   onCreateUser: () => void;
   onCreateAdmin: () => void;
+  /** Open gateway-eligible users list (who can see gateway payments). */
+  onGatewayEligible?: () => void;
 };
 
 /** Laxminarayan Users toolbar layout (dates → type → bot → create). */
@@ -156,6 +160,27 @@ export function UsersToolbar(props: UsersToolbarProps) {
           ) : null}
         </Stack>
         <Stack direction="row" alignItems="center" spacing={0.5}>
+          {props.onGatewayEligible ? (
+            <Tooltip title="Gateway eligible users" arrow>
+              <IconButton
+                size="small"
+                aria-label="Gateway eligible users"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  props.onGatewayEligible?.();
+                }}
+                sx={{
+                  color: '#c77a18',
+                  border: '1px solid rgba(241,161,68,0.45)',
+                  bgcolor: 'rgba(241,161,68,0.10)',
+                  borderRadius: 1.25,
+                  '&:hover': { bgcolor: 'rgba(241,161,68,0.2)' },
+                }}
+              >
+                <HubOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          ) : null}
           <Button
             size="small"
             variant="outlined"

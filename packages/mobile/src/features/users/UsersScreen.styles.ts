@@ -4,6 +4,22 @@ import { colors, radius, spacing } from '../../theme';
 
 export const styles = makeStyles({
   headRow: { flexDirection: 'row', alignItems: 'center' },
+  headActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(2),
+    flexShrink: 0,
+  },
+  gatewayBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(241,161,68,0.45)',
+    backgroundColor: 'rgba(241,161,68,0.10)',
+  },
   createBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.md,

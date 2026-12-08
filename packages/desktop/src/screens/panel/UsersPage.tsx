@@ -279,6 +279,7 @@ export function UsersPage() {
               .filter(Boolean)}
             onCreateUser={() => setCreateMode('user')}
             onCreateAdmin={() => setCreateMode('admin')}
+            onGatewayEligible={() => navigate('/gateway-eligible-users')}
           />
         </Box>
       </Stack>

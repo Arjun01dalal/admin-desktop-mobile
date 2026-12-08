@@ -129,7 +129,11 @@ function AppShellInner({ onLogout, onUserChanged }: Props) {
       paths.push('/state-wise-deposit');
     }
     if (paths.includes('/users')) {
-      paths.push('/bonus-wallet-referral-earning', '/user_exposure');
+      paths.push(
+        '/bonus-wallet-referral-earning',
+        '/user_exposure',
+        '/gateway-eligible-users',
+      );
     }
     if (paths.includes('/withdrawal-fund')) {
       paths.push('/withdraw-user-data');

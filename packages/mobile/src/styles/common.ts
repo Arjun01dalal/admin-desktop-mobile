@@ -28,18 +28,28 @@ export const common = createAppStyleSheet({
   screen: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing(4), paddingBottom: spacing(10) },
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     gap: spacing(2),
   },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing(6) },
+  center: {
+    flex: 1,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    padding: spacing(6),
+  },
 
   // ── Typography ────────────────────────────────────────────────────────────
-  title: { color: colors.foreground, fontSize: 20, fontWeight: '700' },
+  title: { color: colors.foreground, fontSize: 20, fontWeight: '700' as const },
   sub: { color: colors.muted, fontSize: 12, marginTop: spacing(1) },
   hint: { color: colors.muted, marginTop: spacing(3), marginBottom: spacing(2) },
-  empty: { color: colors.muted, fontSize: 13, marginTop: spacing(4), textAlign: 'center' },
+  empty: {
+    color: colors.muted,
+    fontSize: 13,
+    marginTop: spacing(4),
+    textAlign: 'center' as const,
+  },
 
   // ── Feedback ──────────────────────────────────────────────────────────────
   errorBox: {
@@ -68,8 +78,8 @@ export const common = createAppStyleSheet({
   /** Extra top gap for the first list card under filters / page controls. */
   cardFirst: { marginTop: spacing(3) },
   cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: spacing(1.5),
     marginBottom: spacing(1),
   },
@@ -77,58 +87,64 @@ export const common = createAppStyleSheet({
     color: colors.primaryForeground,
     backgroundColor: colors.primary,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     paddingHorizontal: spacing(1.5),
     paddingVertical: 1,
     borderRadius: radius.sm,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
   },
-  cardTitle: { color: colors.foreground, fontSize: 13, fontWeight: '700', flex: 1, minWidth: 0 },
-  cardTitleLink: { color: colors.primary, textDecorationLine: 'underline' },
+  cardTitle: {
+    color: colors.foreground,
+    fontSize: 13,
+    fontWeight: '700' as const,
+    flex: 1,
+    minWidth: 0,
+  },
+  cardTitleLink: { color: colors.primary, textDecorationLine: 'underline' as const },
   cardHint: { color: colors.muted, fontSize: 10, marginTop: spacing(1) },
   cardRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
     gap: spacing(2),
     paddingVertical: 2,
   },
-  cardLabel: { color: colors.muted, fontSize: 11, fontWeight: '600', width: '38%' },
+  cardLabel: { color: colors.muted, fontSize: 11, fontWeight: '600' as const, width: '38%' },
   cardValue: {
     color: colors.foreground,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     flex: 1,
     flexShrink: 1,
     minWidth: 0,
-    textAlign: 'right',
+    textAlign: 'right' as const,
   },
   cardSplitRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     gap: spacing(2),
     paddingVertical: 2,
   },
   cardSplitLeft: {
     color: colors.foreground,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     flex: 1,
-    textAlign: 'left',
+    textAlign: 'left' as const,
   },
   cardSplitRight: {
     color: colors.foreground,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     flexShrink: 0,
     maxWidth: '48%',
-    textAlign: 'right',
+    textAlign: 'right' as const,
   },
 
   // ── Chips / toggles ───────────────────────────────────────────────────────
   chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing(2),
     marginTop: spacing(2),
     marginBottom: spacing(1),
@@ -142,17 +158,17 @@ export const common = createAppStyleSheet({
     backgroundColor: colors.surfaceAlt,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  chipText: { color: colors.muted, fontSize: 13, fontWeight: '600' as const },
   chipTextActive: { color: colors.primaryForeground },
 
   // ── Status pills ──────────────────────────────────────────────────────────
   statusPill: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     paddingHorizontal: spacing(1.5),
     paddingVertical: 2,
     borderRadius: radius.sm,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
     maxWidth: '40%',
   },
   statusOn: { color: colors.success, backgroundColor: tint.success },
@@ -160,8 +176,8 @@ export const common = createAppStyleSheet({
 
   // ── Metric / totals grid ──────────────────────────────────────────────────
   totalsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: spacing(2),
     marginTop: spacing(3),
     marginBottom: spacing(1),
@@ -176,8 +192,13 @@ export const common = createAppStyleSheet({
     paddingVertical: spacing(2),
     paddingHorizontal: spacing(2.5),
   },
-  totalsLabel: { color: colors.muted, fontSize: 10, fontWeight: '600' },
-  totalsValue: { color: colors.foreground, fontSize: 13, fontWeight: '800', marginTop: 2 },
+  totalsLabel: { color: colors.muted, fontSize: 10, fontWeight: '600' as const },
+  totalsValue: {
+    color: colors.foreground,
+    fontSize: 13,
+    fontWeight: '800' as const,
+    marginTop: 2,
+  },
 
   // ── Forms ─────────────────────────────────────────────────────────────────
   fieldLabel: {
@@ -196,7 +217,11 @@ export const common = createAppStyleSheet({
     fontSize: 14,
   },
   inputError: { borderColor: colors.destructive },
-  searchRow: { flexDirection: 'row', gap: spacing(2), alignItems: 'center' },
+  searchRow: {
+    flexDirection: 'row' as const,
+    gap: spacing(2),
+    alignItems: 'center' as const,
+  },
   searchInput: {
     flex: 1,
     backgroundColor: colors.surfaceAlt,
@@ -213,22 +238,34 @@ export const common = createAppStyleSheet({
     borderRadius: radius.md,
     paddingHorizontal: spacing(4),
     paddingVertical: spacing(2.5),
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
-  searchBtnText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 13 },
+  searchBtnText: {
+    color: colors.primaryForeground,
+    fontWeight: '700' as const,
+    fontSize: 13,
+  },
   submitBtn: {
     marginTop: spacing(4),
     backgroundColor: colors.primary,
     borderRadius: radius.md,
     paddingVertical: spacing(3),
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
-  submitBtnText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 14 },
+  submitBtnText: {
+    color: colors.primaryForeground,
+    fontWeight: '700' as const,
+    fontSize: 14,
+  },
   btnDisabled: { opacity: 0.5 },
 
   // ── Modals / bottom sheets ────────────────────────────────────────────────
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end' as const,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
   backdropTouch: { flex: 1 },
   modalSheet: {
     backgroundColor: colors.background,
@@ -237,27 +274,31 @@ export const common = createAppStyleSheet({
     padding: spacing(4),
     maxHeight: '85%',
   },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  modalHeader: {
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
+  },
   modalTitle: {
     color: colors.foreground,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     flex: 1,
     marginRight: spacing(2),
   },
-  modalClose: { color: colors.muted, fontSize: 18, fontWeight: '700' },
+  modalClose: { color: colors.muted, fontSize: 18, fontWeight: '700' as const },
   modalMsg: { color: colors.destructive, fontSize: 12, marginTop: spacing(2) },
 
   // ── Pagination ────────────────────────────────────────────────────────────
   pager: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    justifyContent: 'space-between' as const,
+    alignItems: 'center' as const,
     marginTop: spacing(4),
   },
   pagerBtn: {
     color: colors.primary,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     fontSize: 14,
     paddingVertical: spacing(2),
     paddingHorizontal: spacing(3),
@@ -271,13 +312,21 @@ export const common = createAppStyleSheet({
     flex: 1,
     borderRadius: radius.md,
     paddingVertical: spacing(3),
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   formBtnPrimary: { backgroundColor: colors.primary },
-  formBtnPrimaryText: { color: colors.primaryForeground, fontWeight: '700', fontSize: 13 },
-  formBtnGhostText: { color: colors.foreground, fontWeight: '700', fontSize: 13 },
-  reportBtnText: { color: colors.primaryForeground, fontSize: 10, fontWeight: '700' },
+  formBtnPrimaryText: {
+    color: colors.primaryForeground,
+    fontWeight: '700' as const,
+    fontSize: 13,
+  },
+  formBtnGhostText: { color: colors.foreground, fontWeight: '700' as const, fontSize: 13 },
+  reportBtnText: {
+    color: colors.primaryForeground,
+    fontSize: 10,
+    fontWeight: '700' as const,
+  },
 });
 
 export type CommonStyles = typeof common;
@@ -289,6 +338,6 @@ export type CommonStyles = typeof common;
  * square `chip`) without forking the whole sheet. Usage stays identical to a
  * plain `StyleSheet.create` — `styles.title`, `styles.myOwnKey`, etc.
  */
-export function makeStyles<T extends Record<string, AnyStyle>>(extra: T): CommonStyles & T {
+export function makeStyles<const T extends Record<string, AnyStyle>>(extra: T): CommonStyles & T {
   return { ...common, ...createAppStyleSheet(extra) };
 }

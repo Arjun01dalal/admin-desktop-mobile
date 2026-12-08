@@ -288,6 +288,11 @@ export const LAZY_IMPLEMENTED: Record<string, () => AnyScreen> = {
     ),
   '/create-user': () => named(require('../screens/CreateUserScreen'), 'CreateUserScreen'),
   '/users': () => named(require('../screens/UsersScreen'), 'UsersScreen'),
+  '/gateway-eligible-users': () =>
+    named(
+      require('../screens/dashboards/details/GatewayEligibleUsersScreen'),
+      'GatewayEligibleUsersScreen',
+    ),
   '/withdrawal': () => named(require('../screens/WithdrawalScreen'), 'WithdrawalScreen'),
   '/withdrawal-bifurcation': () =>
     named(require('../screens/WithdrawalBifurcationScreen'), 'WithdrawalBifurcationScreen'),

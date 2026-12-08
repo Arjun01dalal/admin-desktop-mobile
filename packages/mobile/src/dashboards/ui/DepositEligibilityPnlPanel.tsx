@@ -1,6 +1,6 @@
 /**
  * Mobile Dashboard control for deposit eligibility PnL gate.
- * GET/PUT /config/depositEligibility.pnlConfig
+ * GET/PUT /User/deposit-eligibility-config
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -26,6 +26,7 @@ import { styles } from './DepositEligibilityPnlPanel.styles';
 const DEFAULT_CONFIG: DepositEligibilityPnlConfig = {
   enabled: false,
   pnlThreshold: 250_000,
+  skipPnlForSattaMatkaPlayers: false,
 };
 
 export function DepositEligibilityPnlPanel() {
@@ -35,7 +36,15 @@ export function DepositEligibilityPnlPanel() {
   const [msg, setMsg] = useState('');
   const [config, setConfig] = useState<DepositEligibilityPnlConfig>(DEFAULT_CONFIG);
   const [draftEnabled, setDraftEnabled] = useState(DEFAULT_CONFIG.enabled);
+  const [draftSkipSatta, setDraftSkipSatta] = useState(DEFAULT_CONFIG.skipPnlForSattaMatkaPlayers);
   const [draftThreshold, setDraftThreshold] = useState(String(DEFAULT_CONFIG.pnlThreshold));
+
+  const applyParsed = useCallback((parsed: DepositEligibilityPnlConfig) => {
+    setConfig(parsed);
+    setDraftEnabled(parsed.enabled);
+    setDraftSkipSatta(parsed.skipPnlForSattaMatkaPlayers);
+    setDraftThreshold(String(parsed.pnlThreshold));
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,16 +55,13 @@ export function DepositEligibilityPnlPanel() {
         setMsg(res.message || 'Failed to load PnL config');
         return;
       }
-      const parsed = parseDepositEligibilityPnlConfig(res.data) || DEFAULT_CONFIG;
-      setConfig(parsed);
-      setDraftEnabled(parsed.enabled);
-      setDraftThreshold(String(parsed.pnlThreshold));
+      applyParsed(parseDepositEligibilityPnlConfig(res.data) || DEFAULT_CONFIG);
     } catch (err) {
       setMsg(err instanceof Error ? err.message : 'Failed to load PnL config');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyParsed]);
 
   useEffect(() => {
     void load();
@@ -63,6 +69,7 @@ export function DepositEligibilityPnlPanel() {
 
   const openModal = () => {
     setDraftEnabled(config.enabled);
+    setDraftSkipSatta(config.skipPnlForSattaMatkaPlayers);
     setDraftThreshold(String(config.pnlThreshold));
     setMsg('');
     setOpen(true);
@@ -75,8 +82,19 @@ export function DepositEligibilityPnlPanel() {
 
   const dirty = useMemo(() => {
     if (!Number.isFinite(parsedDraftThreshold)) return true;
-    return draftEnabled !== config.enabled || parsedDraftThreshold !== config.pnlThreshold;
-  }, [config.enabled, config.pnlThreshold, draftEnabled, parsedDraftThreshold]);
+    return (
+      draftEnabled !== config.enabled ||
+      draftSkipSatta !== config.skipPnlForSattaMatkaPlayers ||
+      parsedDraftThreshold !== config.pnlThreshold
+    );
+  }, [
+    config.enabled,
+    config.pnlThreshold,
+    config.skipPnlForSattaMatkaPlayers,
+    draftEnabled,
+    draftSkipSatta,
+    parsedDraftThreshold,
+  ]);
 
   const save = async () => {
     if (!Number.isFinite(parsedDraftThreshold)) {
@@ -86,6 +104,7 @@ export function DepositEligibilityPnlPanel() {
     const next: DepositEligibilityPnlConfig = {
       enabled: draftEnabled,
       pnlThreshold: parsedDraftThreshold,
+      skipPnlForSattaMatkaPlayers: draftSkipSatta,
     };
     setSaving(true);
     setMsg('');
@@ -98,10 +117,7 @@ export function DepositEligibilityPnlPanel() {
         setMsg(res.message || 'Failed to save PnL config');
         return;
       }
-      const parsed = parseDepositEligibilityPnlConfig(res.data) || next;
-      setConfig(parsed);
-      setDraftEnabled(parsed.enabled);
-      setDraftThreshold(String(parsed.pnlThreshold));
+      applyParsed(parseDepositEligibilityPnlConfig(res.data) || next);
       setOpen(false);
     } finally {
       setSaving(false);
@@ -120,10 +136,7 @@ export function DepositEligibilityPnlPanel() {
             ) : (
               <>
                 <View
-                  style={[
-                    styles.chip,
-                    config.enabled ? styles.chipOn : styles.chipOff,
-                  ]}
+                  style={[styles.chip, config.enabled ? styles.chipOn : styles.chipOff]}
                 >
                   <Text
                     style={[
@@ -137,6 +150,13 @@ export function DepositEligibilityPnlPanel() {
                 <View style={[styles.chip, styles.chipOutline]}>
                   <Text style={styles.chipTextOff}>
                     {formatPnlThresholdLabel(config.pnlThreshold)}
+                  </Text>
+                </View>
+                <View style={[styles.chip, styles.chipOutline]}>
+                  <Text style={styles.chipTextOff}>
+                    {config.skipPnlForSattaMatkaPlayers
+                      ? 'Skip Satta/Matka'
+                      : 'Include Satta/Matka'}
                   </Text>
                 </View>
               </>
@@ -153,13 +173,19 @@ export function DepositEligibilityPnlPanel() {
       </View>
       {msg && !open ? <Text style={styles.error}>{msg}</Text> : null}
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => !saving && setOpen(false)}>
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !saving && setOpen(false)}
+      >
         <View style={styles.backdrop}>
           <View style={styles.sheet}>
             <Text style={styles.modalTitle}>Deposit Eligibility · PnL Config</Text>
             <Text style={styles.modalCurrent}>
               Current: {config.enabled ? 'Enabled' : 'Disabled'} ·{' '}
               {formatPnlThresholdLabel(config.pnlThreshold)}
+              {config.skipPnlForSattaMatkaPlayers ? ' · Skip Satta/Matka' : ''}
             </Text>
 
             <View style={styles.switchRow}>
@@ -175,6 +201,22 @@ export function DepositEligibilityPnlPanel() {
                 disabled={saving}
                 trackColor={{ false: colors.border, true: 'rgba(255,159,10,0.55)' }}
                 thumbColor={draftEnabled ? colors.primary : colors.muted}
+              />
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.fieldLabel}>Skip PnL for Satta/Matka players</Text>
+                <Text style={styles.fieldHint}>
+                  When on, Satta/Matka players are not blocked by this PnL gate.
+                </Text>
+              </View>
+              <Switch
+                value={draftSkipSatta}
+                onValueChange={setDraftSkipSatta}
+                disabled={saving}
+                trackColor={{ false: colors.border, true: 'rgba(255,159,10,0.55)' }}
+                thumbColor={draftSkipSatta ? colors.primary : colors.muted}
               />
             </View>
 

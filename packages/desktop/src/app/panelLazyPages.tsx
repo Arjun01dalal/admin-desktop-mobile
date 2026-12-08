@@ -277,6 +277,10 @@ const BlockWithdrawalPage = lazyNamed(
 );
 const GgrAlertPage = lazyNamed(() => import('@/screens/panel/GgrAlertPage'), 'GgrAlertPage');
 const DumpUsersPage = lazyNamed(() => import('@/screens/panel/DumpUsersPage'), 'DumpUsersPage');
+const GatewayEligibleUsersPage = lazyNamed(
+  () => import('@/screens/panel/GatewayEligibleUsersPage'),
+  'GatewayEligibleUsersPage',
+);
 const UsersPage = lazyNamed(() => import('@/screens/panel/UsersPage'), 'UsersPage');
 const UserReportPage = lazyNamed(
   () => import('@/screens/panel/userReport/UserReportPage'),
@@ -496,6 +500,7 @@ export {
   BlockWithdrawalPage,
   GgrAlertPage,
   DumpUsersPage,
+  GatewayEligibleUsersPage,
   UsersPage,
   UserReportPage,
   BonusEarningPage,

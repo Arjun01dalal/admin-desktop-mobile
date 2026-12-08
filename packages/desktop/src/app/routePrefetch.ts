@@ -125,6 +125,7 @@ const LOADERS: Record<string, Loader> = {
   '/playerRtp/details': () => import('@/screens/panel/playerRtp/PlayerRtpDetailsPage'),
   '/users': () => import('@/screens/panel/UsersPage'),
   '/users/report/:userId/:userName': () => import('@/screens/panel/userReport/UserReportPage'),
+  '/gateway-eligible-users': () => import('@/screens/panel/GatewayEligibleUsersPage'),
   '/bonus-wallet-referral-earning': () => import('@/screens/panel/userReport/BonusEarningPage'),
   '/user_exposure': () => import('@/screens/panel/userReport/UserExposurePage'),
   '/dumpUsers': () => import('@/screens/panel/DumpUsersPage'),

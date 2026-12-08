@@ -41,6 +41,7 @@ const DETAIL_PERMISSION_BY_PATH: Readonly<Record<string, Permission>> = {
   '/total-bonus-users-p': Permissions.View_Dashboard,
   '/registered-users': Permissions.View_Dashboard,
   '/users': Permissions.View_Users,
+  '/gateway-eligible-users': Permissions.View_Users,
   '/todays-active': Permissions.todays_active,
   '/played-today-yesterday': Permissions.View_Dashboard,
   '/new-registers': Permissions.new_registrations,
@@ -206,6 +207,16 @@ export const PANEL_DETAIL_ROUTES: PanelDetailRoute[] = [
     path: '/users',
     title: 'Users',
     getComponent: lazyOnce('/users', () => named(require('../screens/UsersScreen'), 'UsersScreen')),
+  },
+  {
+    path: '/gateway-eligible-users',
+    title: 'Gateway Eligible Users',
+    getComponent: lazyOnce('/gateway-eligible-users', () =>
+      named(
+        require('../screens/dashboards/details/GatewayEligibleUsersScreen'),
+        'GatewayEligibleUsersScreen',
+      ),
+    ),
   },
   {
     path: '/todays-active',

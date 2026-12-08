@@ -56,6 +56,7 @@ export const SECURE_ACTIONS = [
   'llmChat.sendVoice',
   'users.getDialerDataByIds',
   'users.getAll',
+  'users.gatewayEligible',
   'users.playstoreGetAll',
   'users.getAllBalance',
   'users.getAllBonus',

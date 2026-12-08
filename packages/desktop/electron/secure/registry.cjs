@@ -343,6 +343,13 @@ module.exports = {
     encryptRequest: true,
     decryptResponse: true,
   },
+  /** Users who can see / use gateway payment options. */
+  'users.gatewayEligible': {
+    method: 'POST',
+    path: '/User/gateway-eligible-users',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
   /** New Registration — Play Store Leads toggle (admin NewRegisterUsers). */
   'users.playstoreGetAll': {
     method: 'POST',
@@ -997,16 +1004,16 @@ module.exports = {
     encryptRequest: true,
     decryptResponse: true,
   },
-  // Deposit eligibility PnL gate (/api/config/depositEligibility.pnlConfig)
+  // Deposit eligibility PnL gate (/api/User/deposit-eligibility-config)
   'depositEligibility.getPnlConfig': {
     method: 'GET',
-    path: '/config/depositEligibility.pnlConfig',
+    path: '/User/deposit-eligibility-config',
     encryptRequest: false,
     decryptResponse: true,
   },
   'depositEligibility.setPnlConfig': {
     method: 'PUT',
-    path: '/config/depositEligibility.pnlConfig',
+    path: '/User/deposit-eligibility-config',
     encryptRequest: true,
     decryptResponse: true,
   },

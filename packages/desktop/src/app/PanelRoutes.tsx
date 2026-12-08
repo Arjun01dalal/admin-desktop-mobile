@@ -93,6 +93,7 @@ import {
   BlockWithdrawalPage,
   GgrAlertPage,
   DumpUsersPage,
+  GatewayEligibleUsersPage,
   UsersPage,
   UserReportPage,
   BonusEarningPage,
@@ -284,6 +285,7 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
             <Route path="/playerRtp/details" element={<PlayerRtpDetailsPage />} />
             <Route path="/users" element={<UsersPage />} />
             <Route path="/users/report/:userId/:userName" element={<UserReportPage />} />
+            <Route path="/gateway-eligible-users" element={<GatewayEligibleUsersPage />} />
             <Route path="/bonus-wallet-referral-earning" element={<BonusEarningPage />} />
             <Route path="/user_exposure" element={<UserExposurePage />} />
             <Route path="/dumpUsers" element={<DumpUsersPage />} />
