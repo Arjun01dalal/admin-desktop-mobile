@@ -4,17 +4,17 @@ import { useEffect, useMemo, useState } from 'react';
 
 import {
   getRoleId,
+  getRoleName,
   getSessionUser,
   hasPermission,
   isCallerRole,
   isFullAccessNavRole,
 } from '@/auth/permissions';
 import {
-  CALLER_ROLE_IDS,
-  EMPCODE_LIST_FILTER_ROLE_ID,
   canShowGtelC2c,
   canShowGtelMobile,
   getNumericExtension,
+  isEmpCodeScopedCallerRole,
   isGtelCallerHeadDashboardRole,
 } from '@astro/shared';
 
@@ -35,8 +35,10 @@ export function useGtelAuth() {
     (admin as { extensionId?: unknown } | null)?.extensionId,
   );
   const roleId = getRoleId(admin) || String(admin?.Role_ID || '');
-  const isCallerNew = roleId === EMPCODE_LIST_FILTER_ROLE_ID;
-  const isCaller = CALLER_ROLE_IDS.has(roleId) || isCallerRole(admin);
+  const roleName = getRoleName(admin);
+  // caller_new + caller_new_more_bot_record* — lock lists to own empCode.
+  const isCallerNew = isEmpCodeScopedCallerRole(roleId, roleName);
+  const isCaller = isCallerRole(admin);
   const shouldLockEmpCode = isCallerNew && Boolean(loginEmpCode);
   const lockEmpCode = (isCaller || isCallerNew) && Boolean(loginEmpCode);
   const restrictToAssignedCallers = isGtelCallerHeadDashboardRole(roleId);

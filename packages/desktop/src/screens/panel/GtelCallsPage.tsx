@@ -85,6 +85,14 @@ import { PanelAccessDenied } from '@/components/PanelAccessDenied';
 import { useGtelAuth } from '@/screens/panel/gtel/useGtelAuth';
 import { useGtelClickToCall } from '@/screens/panel/gtel/useGtelClickToCall';
 import { useGtelCallsListQuery } from '@/screens/panel/gtel/useGtelCallsListQuery';
+import { CallerBreakPanel } from '@/screens/panel/gtel/CallerBreakPanel';
+import {
+  BREAK_BLOCK_MESSAGE,
+  ensureCallerBreakStatus,
+  isCallerOnBreak,
+  subscribeCallerBreak,
+} from '@astro/shared';
+import { fetchBreakStatus } from '@/screens/panel/gtel/breakApi';
 
 export function GtelCallsPage() {
   const navigate = useNavigate();
@@ -133,6 +141,15 @@ export function GtelCallsPage() {
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [manualCallOpen, setManualCallOpen] = useState(false);
   const [callStartOpen, setCallStartOpen] = useState(false);
+  const [onBreak, setOnBreak] = useState(() => isCallerOnBreak());
+
+  useEffect(() => {
+    if (!isCaller) return;
+    setOnBreak(isCallerOnBreak());
+    const unsubscribe = subscribeCallerBreak(() => setOnBreak(isCallerOnBreak()));
+    void ensureCallerBreakStatus(fetchBreakStatus).then((value) => setOnBreak(value));
+    return unsubscribe;
+  }, [isCaller]);
 
   const listQuery = useGtelCallsListQuery({
     page,
@@ -396,12 +413,12 @@ export function GtelCallsPage() {
               {maskGtelPhone(String(row.phoneNumber || ''), canShowMobile)}
             </Typography>
             {canShowC2c && row.phoneNumber ? (
-              <Tooltip title="C2C Call">
+              <Tooltip title={onBreak ? BREAK_BLOCK_MESSAGE : 'C2C Call'}>
                 <span>
                   <IconButton
                     size="small"
                     aria-label="C2C Call"
-                    disabled={isCalling(String(row.phoneNumber || ''))}
+                    disabled={onBreak || isCalling(String(row.phoneNumber || ''))}
                     sx={gtelIconBtnSx}
                     onClick={() => {
                       const dpi = getGtelDpiId(row);
@@ -540,6 +557,7 @@ export function GtelCallsPage() {
       canShowC2c,
       canShowMobile,
       canShowRecording,
+      onBreak,
       canShowSuspiciousCall,
       isCalling,
       openDetails,
@@ -564,7 +582,18 @@ export function GtelCallsPage() {
     })),
   ];
 
-  const openManualCall = (mode: 'call' | 'callStart') => {
+  const guardC2cWhileOnBreak = async () => {
+    const breakNow = await ensureCallerBreakStatus(fetchBreakStatus);
+    if (breakNow || isCallerOnBreak()) {
+      toast.error(BREAK_BLOCK_MESSAGE);
+      setOnBreak(true);
+      return true;
+    }
+    return false;
+  };
+
+  const openManualCall = async (mode: 'call' | 'callStart') => {
+    if (await guardC2cWhileOnBreak()) return;
     if (mode === 'callStart') setCallStartOpen(true);
     else setManualCallOpen(true);
   };
@@ -604,8 +633,10 @@ export function GtelCallsPage() {
                   }),
                 )
               }
-              onCall={() => openManualCall('call')}
-              onCallStart={() => openManualCall('callStart')}
+              onCall={() => void openManualCall('call')}
+              onCallStart={() => void openManualCall('callStart')}
+              callDisabled={onBreak}
+              callDisabledTitle={onBreak ? BREAK_BLOCK_MESSAGE : undefined}
             />
           </Box>
         ) : (
@@ -614,6 +645,10 @@ export function GtelCallsPage() {
           </Button>
         )}
       </Stack>
+
+      {isCaller && !hideHeroActions ? (
+        <CallerBreakPanel lockedEmpCode={shouldLockEmpCode ? loginEmpCode : ''} />
+      ) : null}
 
       <GtelKpiCards cards={kpiCards} />
 

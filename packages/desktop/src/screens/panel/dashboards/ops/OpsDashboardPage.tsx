@@ -8,6 +8,7 @@ import { buildKpiItems } from './buildKpiItems';
 import { buildProviderCards } from './buildProviderCards';
 import { VIP_CLIENT_NAMES } from './constants';
 import { DashboardFilterBar } from './DashboardFilterBar';
+import { DepositEligibilityPnlPanel } from './DepositEligibilityPnlPanel';
 import { KpiStatGrid } from './KpiStatGrid';
 import { LudoDetailsModal, type LudoModalAction } from './LudoDetailsModal';
 import { ProviderCardGrid } from './ProviderCardGrid';
@@ -181,6 +182,8 @@ export function OpsDashboardPage({ mode }: Props) {
               onUpdated={() => void reloadActiveExchange()}
             />
           ) : null}
+
+          {mode === 'main' ? <DepositEligibilityPnlPanel /> : null}
 
           {/* After KPIs so gateway UI / modal never sits above clickable StatCards. */}
           {mode !== 'vip' ? <RestrictedGatewaysPanel /> : null}

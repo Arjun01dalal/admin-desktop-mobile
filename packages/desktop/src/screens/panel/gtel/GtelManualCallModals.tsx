@@ -169,7 +169,7 @@ export function GtelManualCallModals({ open, onClose, onCalled }: Props) {
     return (
       <GtelBusyDock
         title="Manual Call paused"
-        phoneMasked={callingPhone}
+        phoneMasked={maskGtelPhone(callingPhone, canShowMobile)}
         onClose={handleClose}
       />
     );

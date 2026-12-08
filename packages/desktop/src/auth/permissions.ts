@@ -18,6 +18,7 @@ import {
   canManageDarBankAccounts as sharedCanManageDarBankAccounts,
   canManageDarMids as sharedCanManageDarMids,
   canManageDarAllotments as sharedCanManageDarAllotments,
+  canViewAllDarDaySheets as sharedCanViewAllDarDaySheets,
   canEditMidLimits as sharedCanEditMidLimits,
   canPushToC2cCampaign as sharedCanPushToC2cCampaign,
   canShowMyCoinHistory as sharedCanShowMyCoinHistory,
@@ -40,6 +41,8 @@ import {
   canShowUniqueDepositEmpCode as sharedCanShowUniqueDepositEmpCode,
   canShowCallerWiseUniquePending as sharedCanShowCallerWiseUniquePending,
   canUpdateCallerAllotmentEmpCode as sharedCanUpdateCallerAllotmentEmpCode,
+  getAutomationCallRecordAccess as sharedGetAutomationCallRecordAccess,
+  type AutomationCallRecordAccess,
 } from '@astro/shared/permissions';
 
 export {
@@ -47,6 +50,7 @@ export {
   type Permission,
   type PermissionUser,
   type SosFlagType,
+  type AutomationCallRecordAccess,
   DASHBOARD_ROLE_IDS,
   isPathAllowed,
   deriveRoleNameFromLogin,
@@ -166,6 +170,10 @@ export function canManageDarAllotments(user: StoredUser | null = getSessionUser(
   return sharedCanManageDarAllotments(user, storage);
 }
 
+export function canViewAllDarDaySheets(user: StoredUser | null = getSessionUser()): boolean {
+  return sharedCanViewAllDarDaySheets(user, storage);
+}
+
 export function canPushToC2cCampaign(user: StoredUser | null = getSessionUser()): boolean {
   return sharedCanPushToC2cCampaign(user);
 }
@@ -196,6 +204,12 @@ export function canShowCallerWiseUniquePending(
   user: StoredUser | null = getSessionUser(),
 ): boolean {
   return sharedCanShowCallerWiseUniquePending(user, storage);
+}
+
+export function getAutomationCallRecordAccess(
+  user: StoredUser | null = getSessionUser(),
+): AutomationCallRecordAccess {
+  return sharedGetAutomationCallRecordAccess(user);
 }
 
 export function canUpdateCallerAllotmentEmpCode(

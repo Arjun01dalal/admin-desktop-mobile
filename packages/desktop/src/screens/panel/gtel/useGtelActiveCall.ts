@@ -37,6 +37,8 @@ export type GtelActiveCallController = {
   phoneDisplay: string;
   cxName: string;
   dpId: string;
+  appName: string;
+  lastActivity: string;
   balanceRaw: string | number | undefined;
   bonusRaw: string | number | undefined;
   callId: string;

@@ -548,8 +548,8 @@ export function IncomingBotCallPage() {
         ),
         render: (row) => {
           const mobile = getIncomingBotCallMobile(row);
-          const shown =
-            row.dp_id && !canShowMobile ? '**********' : display(mobile || row.from);
+          const raw = String(mobile || row.from || '').trim();
+          const shown = !canShowMobile && raw ? '**********' : display(raw);
           return <Typography fontSize={13}>{shown}</Typography>;
         },
       },

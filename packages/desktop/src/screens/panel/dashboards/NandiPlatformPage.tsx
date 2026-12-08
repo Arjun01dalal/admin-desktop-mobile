@@ -48,7 +48,9 @@ import {
   type NandiSessionRow,
 } from '@astro/shared';
 import { secureApi } from '@/api/secureClient';
+import { hasPermission, Permissions } from '@/auth/permissions';
 import { toDisplayText } from '@/screens/panel/dashboards/ops/jyotishMapping';
+import { maskMobile } from '@/screens/panel/shared';
 import { todayIST } from '@/utils/dates';
 
 type LocationState = {
@@ -63,6 +65,7 @@ export function NandiPlatformPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const nav = (location.state || {}) as LocationState;
+  const canShowMobile = hasPermission(Permissions.show_mobile);
 
   const [startDate, setStartDate] = useState(() => nav.startDate || todayIST());
   const [endDate, setEndDate] = useState(() => nav.endDate || todayIST());
@@ -584,7 +587,7 @@ export function NandiPlatformPage() {
                       <TableRow key={`${view.userId || view.customerId}-${index}`} hover>
                         <TableCell>{(pageNo - 1) * pageSize + index + 1}</TableCell>
                         <TableCell>{view.userName}</TableCell>
-                        <TableCell>{view.mobile}</TableCell>
+                        <TableCell>{maskMobile(view.mobile, canShowMobile)}</TableCell>
                         <TableCell>
                           {view.customerId && view.customerId !== '-' ? (
                             <Typography

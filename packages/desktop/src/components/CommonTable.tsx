@@ -60,6 +60,8 @@ export const commonTableStyles = {
     whiteSpace: 'nowrap',
     fontSize: 13,
     color: '#e8e8ea',
+    // Opaque fill required so sticky left columns hide scrolled cells.
+    bgcolor: '#1a1a1f',
     border: '1px solid rgba(255,255,255,0.14)',
     py: 1.25,
     px: 1.5,
@@ -272,10 +274,14 @@ function stickyColSx(
     minWidth: meta.width,
     maxWidth: meta.width,
     boxSizing: 'border-box',
+    // Force solid paint — rgba / transparent row tints leak scrolled text underneath.
     bgcolor: `${opts.bgcolor} !important`,
     backgroundColor: `${opts.bgcolor} !important`,
     backgroundImage: 'none !important',
+    backgroundClip: 'border-box',
+    opacity: 1,
     overflow: 'hidden',
+    isolation: 'isolate',
     ...(meta.isLast
       ? {
           // Soft edge only — avoid heavy black cast that looks like a card shadow.
@@ -355,8 +361,15 @@ function BodyRowInner<T>({
                         boxSizing: 'border-box',
                       }),
                 stickyMeta
-                  ? stickyColSx(stickyMeta, { zIndex: 30, bgcolor: stickyBodyBg })
-                  : { zIndex: 1 },
+                  ? stickyColSx(stickyMeta, { zIndex: 40, bgcolor: stickyBodyBg })
+                  : {
+                      // Trap inputs/buttons in a low stacking context so they cannot
+                      // paint over sticky left columns while scrolling horizontally.
+                      position: 'relative',
+                      zIndex: 0,
+                      isolation: 'isolate',
+                      overflow: 'hidden',
+                    },
                 col.cellSx,
               ] as SxProps<Theme>
             }
@@ -861,16 +874,24 @@ export function CommonTable<T>({
       ? {
           '& td[data-sticky-left="true"], & th[data-sticky-left="true"]': {
             position: 'sticky',
-            backgroundClip: 'padding-box',
+            backgroundClip: 'border-box',
+            backgroundImage: 'none',
           },
           '& tbody td[data-sticky-left="true"]': {
-            zIndex: '30 !important',
+            zIndex: '40 !important',
+            position: 'sticky !important',
+            overflow: 'hidden',
           },
           '& thead th[data-sticky-left="true"]': {
-            zIndex: '50 !important',
+            zIndex: '55 !important',
           },
+          // position:relative is required — z-index on static table cells is ignored,
+          // so MUI inputs/buttons in scrolled columns would paint above sticky cells.
           '& tbody td:not([data-sticky-left="true"])': {
-            zIndex: '1 !important',
+            position: 'relative !important',
+            zIndex: '0 !important',
+            isolation: 'isolate',
+            overflow: 'hidden',
           },
         }
       : null),

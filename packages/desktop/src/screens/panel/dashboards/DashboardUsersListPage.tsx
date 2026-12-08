@@ -482,7 +482,7 @@ export function DashboardUsersListPage({ mode }: Props) {
               placeholder="Search by Mobile"
             />
           ),
-          render: (r) => display(r.mobile),
+          render: (r) => maskMobile(r.mobile, canShowMobile),
         });
       }
       cols.push(

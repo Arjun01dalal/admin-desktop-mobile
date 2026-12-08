@@ -6,6 +6,7 @@ import {
   canManageDarAllotments,
   canManageDarBankAccounts,
   canManageDarMids,
+  canViewAllDarDaySheets,
   getSessionUser,
   hasPermission,
 } from '@/auth/permissions';
@@ -30,8 +31,13 @@ export function DailyAccountReportPage() {
   const canBank = canManageDarBankAccounts(user);
   const canMid = canManageDarMids(user);
   const canAllot = canManageDarAllotments(user);
+  const viewAllAllotments = canViewAllDarDaySheets(user);
   const canDailyBalance =
-    hasPermission(Permissions.daily_account_report, user) || canBank || canMid || canAllot;
+    viewAllAllotments ||
+    hasPermission(Permissions.daily_account_report, user) ||
+    canBank ||
+    canMid ||
+    canAllot;
   const hasAnySection = canAccessDailyAccountReport(user);
 
   const balanceStep = (canBank ? 1 : 0) + (canMid ? 1 : 0) + (canAllot ? 1 : 0) + 1;
@@ -117,7 +123,7 @@ export function DailyAccountReportPage() {
           updatedBy={updatedBy}
           step={balanceStep}
           allotmentVersion={allotmentVersion}
-          viewAllAllotments={canAllot}
+          viewAllAllotments={viewAllAllotments}
         />
       ) : null}
     </div>

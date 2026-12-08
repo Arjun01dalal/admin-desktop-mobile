@@ -21,6 +21,7 @@ import {
   type AgentEmpCountRow,
   type CountRow,
 } from './getWithdrawalSummaryByEmpCode';
+import { bankMatchSummaryFromTypes } from '@astro/shared/withdrawalFund';
 import {
   parseAgentSummaries,
   sumGroupedTotal,
@@ -115,6 +116,10 @@ export function WithdrawalFundPage() {
   const [monthLoading, setMonthLoading] = useState(false);
 
   const formattedData = useMemo(() => transformWithdrawData(grouped), [grouped]);
+  const bankMatchSummary = useMemo(
+    () => bankMatchSummaryFromTypes(formattedData),
+    [formattedData],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -122,6 +127,7 @@ export function WithdrawalFundPage() {
       const res = await secureApi('withdrawalFund.report', {
         startDate,
         endDate,
+        includeBankMatch: true,
       });
       if (!res.ok) {
         toast.error(res.message || 'Failed to load withdrawal fund report');
@@ -196,6 +202,7 @@ export function WithdrawalFundPage() {
       const res = await secureApi('withdrawalFund.report', {
         startDate: start,
         endDate: end,
+        includeBankMatch: true,
       });
       if (!res.ok) {
         toast.error(res.message || 'Failed to load emp code data');
@@ -324,6 +331,16 @@ export function WithdrawalFundPage() {
 
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap mb={1.5} alignItems="center">
         <Chip label={`Total Amount: ${totalAmount}`} sx={chipSx} />
+        {bankMatchSummary ? (
+          <Chip
+            label={bankMatchSummary}
+            sx={{
+              ...chipSx,
+              bgcolor: 'rgba(76,175,80,0.18)',
+              color: '#81c784',
+            }}
+          />
+        ) : null}
         {canViewDetails ? (
           <>
             <Button

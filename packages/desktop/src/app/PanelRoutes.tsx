@@ -15,6 +15,7 @@ import {
   CallerResponsibilityPage,
   CallerDepositListPage,
   ActiveBotUsersPage,
+  AutomationBotCallsPage,
   CallerDetailsPage,
   PlayerActivityPage,
   PlayerActivityDetailsPage,
@@ -24,6 +25,7 @@ import {
   CallLogsPage,
   GtelCallsPage,
   GtelCallerDashboardPage,
+  BreakReportsPage,
   NewRegistersPage,
   StateWiseRegistrationPage,
   CoinRemovalPage,
@@ -74,8 +76,11 @@ import {
   UniqueDepositPendingPage,
   CallerWiseDepositPendingPage,
   DepositPage,
+  AppNotificationsPage,
+  DepositWithdrawalLinksPage,
   StateWiseDepositPage,
   WithdrawalPage,
+  WithdrawalConsentPage,
   ActiveUserWithdrawalPage,
   WithdrawalFundPage,
   WithdrawUserDataPage,
@@ -181,6 +186,10 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
             <Route path="/caller-responsibility" element={<CallerResponsibilityPage />} />
             <Route path="/caller-responsibility/deposit-list" element={<CallerDepositListPage />} />
             <Route path="/caller-responsibility/bot-users" element={<ActiveBotUsersPage />} />
+            <Route
+              path="/caller-responsibility/automation-bot-calls"
+              element={<AutomationBotCallsPage />}
+            />
             <Route path="/caller-responsibility/details" element={<CallerDetailsPage />} />
             <Route path="/player-activity" element={<PlayerActivityPage />} />
             <Route path="/player-activity/details" element={<PlayerActivityDetailsPage />} />
@@ -190,6 +199,7 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
             <Route path="/call-logs" element={<CallLogsPage />} />
             <Route path="/gtel-calls" element={<GtelCallsPage />} />
             <Route path="/gtel-caller-dashboard" element={<GtelCallerDashboardPage />} />
+            <Route path="/gtel-break-reports" element={<BreakReportsPage />} />
             <Route path="/c2c-campaign-data" element={<C2cCampaignDataPage />} />
             <Route path="/new-registers" element={<NewRegistersPage />} />
             <Route path="/register-user-report" element={<StateWiseRegistrationPage />} />
@@ -257,8 +267,14 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
               element={<CallerWiseDepositPendingPage />}
             />
             <Route path="/deposit" element={<DepositPage />} />
+            <Route path="/deposit/app-notifications" element={<AppNotificationsPage />} />
+            <Route
+              path="/deposit/deposit-withdrawal-links"
+              element={<DepositWithdrawalLinksPage />}
+            />
             <Route path="/state-wise-deposit" element={<StateWiseDepositPage />} />
             <Route path="/withdrawal" element={<WithdrawalPage />} />
+            <Route path="/withdrawal-consent" element={<WithdrawalConsentPage />} />
             <Route path="/active-user-withdrawal" element={<ActiveUserWithdrawalPage />} />
             <Route path="/withdrawal-fund" element={<WithdrawalFundPage />} />
             <Route path="/withdraw-user-data" element={<WithdrawUserDataPage />} />

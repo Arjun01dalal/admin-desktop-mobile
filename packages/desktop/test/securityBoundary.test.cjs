@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 const { getTrustedPanelSender } = require('../electron/ipcBoundary.cjs');
 const {
+  PANEL_CSP,
   getPanelNavigationAction,
   isTrustedPanelOrigin,
 } = require('../electron/securityPolicy.cjs');
@@ -156,4 +157,20 @@ test('preload does not expose the bridge to an off-origin document', () => {
 test('preload exposes the bridge only to packaged/dev panel origins', () => {
   assert.equal(typeof runPreload('app://localhost/index.html').secureApi, 'function');
   assert.equal(typeof runPreload('http://127.0.0.1:5173/', true).secureApi, 'function');
+});
+
+test('panel CSP is defined and app scheme does not bypass CSP', () => {
+  assert.match(PANEL_CSP, /default-src 'self'/);
+  assert.match(PANEL_CSP, /object-src 'none'/);
+  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.cjs'), 'utf8');
+  assert.doesNotMatch(mainSource, /bypassCSP\s*:\s*true/);
+});
+
+test('site BrowserView enables Chromium sandbox', () => {
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'electron', 'siteBrowserView.cjs'),
+    'utf8',
+  );
+  assert.match(source, /sandbox:\s*true/);
+  assert.doesNotMatch(source, /sandbox:\s*false/);
 });

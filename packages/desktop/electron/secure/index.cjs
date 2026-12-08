@@ -74,6 +74,13 @@ function apiClient(action) {
         httpsAgent: pinnedAgent,
         metadata: { ...(config.metadata || {}), action, start: Date.now() },
       }),
+    get: (url, config = {}) =>
+      http.get(url, {
+        ...config,
+        baseURL: getApiBaseUrl(),
+        httpsAgent: pinnedAgent,
+        metadata: { ...(config.metadata || {}), action, start: Date.now() },
+      }),
     post: (url, data, config = {}) =>
       http.post(url, data, {
         ...config,
@@ -887,6 +894,100 @@ async function upsertDailyAccountBalance(payload = {}, token = null) {
   }
 }
 
+/**
+ * Daily Account Report — create payment / expense entry.
+ * Renderer may send `image` as base64 (+ `imageMime`); main rebuilds multipart.
+ */
+async function createDailyAccountPaymentEntry(payload = {}, token = null) {
+  const {
+    midId,
+    payment,
+    withdrawalId,
+    remark,
+    type,
+    category,
+    instrument,
+    image,
+    imageMime,
+    userId,
+    userName,
+  } = payload;
+  const mid = String(midId || '').trim();
+  if (!mid) return { ok: false, message: 'MID is required' };
+  const actor = clampDarActor(userId, userName);
+  const safeType = String(type || 'debit').trim() || 'debit';
+  const safeCategory = String(category || '').trim();
+  const safeInstrument = String(instrument || '').trim();
+  const safeWithdrawalId = String(withdrawalId || '').trim();
+  const safeRemark = String(remark || '').trim().slice(0, 500);
+  const paymentObj =
+    payment && typeof payment === 'object' && !Array.isArray(payment) ? payment : null;
+
+  try {
+    let response;
+    if (image) {
+      const decoded = decodeBalanceImage(image, imageMime);
+      if (!decoded.ok) return { ok: false, message: decoded.message };
+
+      const form = new FormData();
+      form.append('image', new Blob([decoded.buffer], { type: decoded.mime }), `payment.${decoded.ext}`);
+      form.append('midId', mid);
+      form.append('type', safeType);
+      if (safeCategory) form.append('category', safeCategory);
+      if (safeInstrument) form.append('instrument', safeInstrument);
+      if (safeWithdrawalId) form.append('withdrawalId', safeWithdrawalId);
+      if (safeRemark) form.append('remark', safeRemark);
+      if (paymentObj) {
+        for (const [key, value] of Object.entries(paymentObj)) {
+          if (value == null || value === '') continue;
+          form.append(key, String(value));
+        }
+      }
+      form.append('userId', actor.userId);
+      form.append('userName', actor.userName);
+
+      response = await apiClient('dailyAccountReport.entries.create').post(
+        '/midAllotmentEntries',
+        form,
+        {
+          headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          maxBodyLength: MAX_BALANCE_IMAGE_BYTES + 256 * 1024,
+        },
+      );
+    } else {
+      response = await apiClient('dailyAccountReport.entries.create').post(
+        '/midAllotmentEntries',
+        {
+          midId: mid,
+          type: safeType,
+          ...(safeCategory ? { category: safeCategory } : {}),
+          ...(safeInstrument ? { instrument: safeInstrument } : {}),
+          ...(safeWithdrawalId ? { withdrawalId: safeWithdrawalId } : {}),
+          ...(safeRemark ? { remark: safeRemark } : {}),
+          ...(paymentObj ? { payment: paymentObj } : {}),
+          updatedBy: actor,
+          userId: actor.userId,
+          userName: actor.userName,
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        },
+      );
+    }
+
+    return unwrapDarResponse(response.data);
+  } catch (error) {
+    return {
+      ok: false,
+      message: error?.response?.data?.message || error?.message || 'Failed to create payment entry',
+      status: error?.response?.status,
+    };
+  }
+}
+
 /** Daily Account Report — correct an existing open/close balance row (always multipart; image optional). */
 async function correctDailyAccountBalance(payload = {}, token = null) {
   const { _id, amount, remark, image, imageMime, userId, userName } = payload;
@@ -930,6 +1031,55 @@ async function correctDailyAccountBalance(payload = {}, token = null) {
     return {
       ok: false,
       message: error?.response?.data?.message || error?.message || 'Failed to correct balance',
+      status: error?.response?.status,
+    };
+  }
+}
+
+const MAX_AUTOMATION_BOT_RECORDING_BYTES = 15 * 1024 * 1024;
+
+/** Auth recording stream for Automation Bot Calls → base64 for renderer playback/download. */
+async function fetchAutomationBotRecording(payload = {}, token = null) {
+  const id = String(payload?.id || '').trim();
+  if (!id) return { ok: false, message: 'Call id missing' };
+  if (!isSafeId(id)) return { ok: false, message: 'Invalid call id' };
+  try {
+    const response = await apiClient('caller.getAutomationBotRecording').get(
+      `/SubAdmin/automation-bot-calls/${encodeURIComponent(id)}/recording`,
+      {
+        headers: {
+          Accept: 'audio/*,*/*;q=0.8',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        responseType: 'arraybuffer',
+        timeout: 120000,
+        maxContentLength: MAX_AUTOMATION_BOT_RECORDING_BYTES,
+        maxBodyLength: MAX_AUTOMATION_BOT_RECORDING_BYTES,
+      },
+    );
+    const buf = Buffer.from(response.data || []);
+    if (!buf.length) return { ok: false, message: 'Recording is empty' };
+    if (buf.length > MAX_AUTOMATION_BOT_RECORDING_BYTES) {
+      return { ok: false, message: 'Recording is too large to load in-app' };
+    }
+    const mimeType = String(response.headers?.['content-type'] || 'audio/mpeg')
+      .split(';')[0]
+      .trim() || 'audio/mpeg';
+    return {
+      ok: true,
+      data: {
+        base64: buf.toString('base64'),
+        mimeType,
+        byteLength: buf.length,
+      },
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error?.response?.data?.message ||
+        error?.message ||
+        'Failed to load recording',
       status: error?.response?.status,
     };
   }
@@ -1001,6 +1151,12 @@ async function execute(action, payload = {}, token = null) {
     }
     if (action === 'dailyAccountReport.balances.correct') {
       return correctDailyAccountBalance(safePayload, safeToken);
+    }
+    if (action === 'dailyAccountReport.entries.create') {
+      return createDailyAccountPaymentEntry(safePayload, safeToken);
+    }
+    if (action === 'caller.getAutomationBotRecording') {
+      return fetchAutomationBotRecording(safePayload, safeToken);
     }
     return { ok: false, message: `Unhandled local action: ${action}` };
   }

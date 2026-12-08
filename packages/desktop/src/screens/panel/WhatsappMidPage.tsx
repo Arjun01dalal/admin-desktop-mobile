@@ -27,10 +27,13 @@ import {
   WHATSAPP_UP_RAJ_NUMBER,
   availableGatewayMidPositions,
   buildGatewayMidSavePayload,
+  buildGatewayMidSkipPayload,
   buildGatewayMidStatusPayload,
   dedupeStrings,
   formStateFromGatewayMidRow,
   formatGatewayTypeLabel,
+  gatewayMidActivateBlockedMessage,
+  gatewayMidGroupRunLabel,
   getGatewayMidRowId,
   groupGatewayMids,
   isWhatsappType,
@@ -38,7 +41,9 @@ import {
   parseDistinctMidOptions,
   parseGatewayNameOptions,
   parseGatewayUpisResponse,
-  setTypeSettingActive,
+  parseTypeActionResponse,
+  setTypeSettingStarted,
+  supportsGatewayMidSkip,
   validateGatewayMidForm,
   type GatewayMidFormErrors,
   type GatewayMidFormField,
@@ -169,8 +174,9 @@ export function WhatsappMidPage() {
     setDialogOpen(true);
     void secureApi<unknown>('whatsappMid.list', {}).then((res) => {
       if (!res.ok) return;
-      const { types } = parseGatewayUpisResponse(res.data);
+      const { types, typeSettings: nextTypeSettings } = parseGatewayUpisResponse(res.data);
       if (types.length) setApiTypeOptions(types);
+      setTypeSettings(nextTypeSettings);
     });
   };
 
@@ -189,20 +195,51 @@ export function WhatsappMidPage() {
     resetForm();
   };
 
-  const handleStatus = useCallback(async (row: GatewayMidRow, checked: boolean) => {
+  const handleStatus = useCallback(
+    async (row: GatewayMidRow, checked: boolean) => {
+      const rowId = getGatewayMidRowId(row);
+      if (!rowId) return;
+
+      // Block activate when type is stopped (server also enforces this)
+      if (checked) {
+        const blocked = gatewayMidActivateBlockedMessage(row, typeSettings);
+        if (blocked) {
+          toast.error(blocked);
+          return;
+        }
+      }
+
+      let snapshot: GatewayMidRow[] = [];
+      setRows((prev) => {
+        snapshot = prev;
+        return prev.map((item) =>
+          getGatewayMidRowId(item) === rowId ? { ...item, isCurrentlyActive: checked } : item,
+        );
+      });
+      const res = await secureApi('whatsappMid.update', buildGatewayMidStatusPayload(row, checked));
+      if (!res.ok) {
+        setRows(snapshot);
+        toast.error(res.message || 'Failed to update status');
+      }
+    },
+    [typeSettings],
+  );
+
+  const handleSkip = useCallback(async (row: GatewayMidRow, skip: boolean) => {
     const rowId = getGatewayMidRowId(row);
-    if (!rowId) return;
+    if (!rowId || !supportsGatewayMidSkip(row.type)) return;
+
     let snapshot: GatewayMidRow[] = [];
     setRows((prev) => {
       snapshot = prev;
       return prev.map((item) =>
-        getGatewayMidRowId(item) === rowId ? { ...item, isCurrentlyActive: checked } : item,
+        getGatewayMidRowId(item) === rowId ? { ...item, skip } : item,
       );
     });
-    const res = await secureApi('whatsappMid.update', buildGatewayMidStatusPayload(row, checked));
+    const res = await secureApi('whatsappMid.updateSkip', buildGatewayMidSkipPayload(row, skip));
     if (!res.ok) {
       setRows(snapshot);
-      toast.error(res.message || 'Failed to update status');
+      toast.error(res.message || 'Failed to update skip');
     }
   }, []);
 
@@ -213,26 +250,33 @@ export function WhatsappMidPage() {
 
       const actionKey = `${action}:${typeKey}`;
       const previousSettings = typeSettings;
-      const nextActive = action === 'start';
+      const optimisticStarted = action === 'start';
       const label = formatGatewayTypeLabel(typeKey) || typeKey;
 
       setTypeActionKey(actionKey);
       setSubmitting(true);
-      setTypeSettings((list) => setTypeSettingActive(list, typeKey, nextActive));
+      setTypeSettings((list) => setTypeSettingStarted(list, typeKey, optimisticStarted));
 
       try {
         const res = await secureApi(
           action === 'start' ? 'whatsappMid.startType' : 'whatsappMid.stopType',
           { type: typeKey },
         );
-        if (!res.ok) {
+        const result = parseTypeActionResponse(res.data ?? { success: res.ok, message: res.message });
+        if (!res.ok || !result.ok) {
           setTypeSettings(previousSettings);
-          toast.error(res.message || `Failed to ${action} ${label}`);
+          toast.error(
+            (!result.ok && result.message) || res.message || `Failed to ${action} ${label}`,
+          );
           return;
         }
-        toast.success(`${label} ${action === 'start' ? 'started' : 'stopped'}`);
+        toast.success(
+          `${formatGatewayTypeLabel(result.type) || result.type} ${
+            result.started ? 'started' : 'stopped'
+          }`,
+        );
         await load();
-        setTypeSettings((list) => setTypeSettingActive(list, typeKey, nextActive));
+        setTypeSettings((list) => setTypeSettingStarted(list, result.type, result.started));
       } finally {
         setTypeActionKey('');
         setSubmitting(false);
@@ -354,6 +398,23 @@ export function WhatsappMidPage() {
         ),
       },
       {
+        id: 'skip',
+        label: 'Skip',
+        render: (row) =>
+          supportsGatewayMidSkip(row.type) ? (
+            <Switch
+              size="small"
+              checked={Boolean(row.skip)}
+              disabled={submitting}
+              onChange={(_, checked) => void handleSkip(row, checked)}
+            />
+          ) : (
+            <Typography variant="caption" color="text.secondary">
+              —
+            </Typography>
+          ),
+      },
+      {
         id: 'action',
         label: 'Action',
         render: (row) => (
@@ -381,7 +442,7 @@ export function WhatsappMidPage() {
         ),
       },
     ],
-    [handleStatus, submitting],
+    [handleSkip, handleStatus, submitting],
   );
 
   return (
@@ -400,7 +461,7 @@ export function WhatsappMidPage() {
           <Typography variant="caption" color="text.secondary" noWrap>
             {groupedByName.length} names · {totalUpis} UPIs · {activeCount} active
             {typeSettings.length
-              ? ` · ${typeSettings.filter((t) => t.isActive).length}/${typeSettings.length} types running`
+              ? ` · ${typeSettings.filter((t) => t.started).length}/${typeSettings.length} types running`
               : ''}
           </Typography>
         </Box>
@@ -469,7 +530,7 @@ export function WhatsappMidPage() {
               '&::-webkit-scrollbar': { height: 0 },
             }}
           >
-            {typeSettings.map(({ type, isActive }) => {
+            {typeSettings.map(({ type, started }) => {
               const starting = typeActionKey === `start:${type}`;
               const stopping = typeActionKey === `stop:${type}`;
               const busy = starting || stopping;
@@ -485,10 +546,10 @@ export function WhatsappMidPage() {
                     pl: 1,
                     pr: 0.5,
                     borderRadius: 999,
-                    border: isActive
+                    border: started
                       ? '1px solid rgba(102,187,106,0.45)'
                       : '1px solid rgba(255,255,255,0.12)',
-                    bgcolor: isActive ? 'rgba(102,187,106,0.1)' : 'rgba(18,18,24,0.65)',
+                    bgcolor: started ? 'rgba(102,187,106,0.1)' : 'rgba(18,18,24,0.65)',
                   }}
                 >
                   <Box
@@ -496,16 +557,26 @@ export function WhatsappMidPage() {
                       width: 6,
                       height: 6,
                       borderRadius: '50%',
-                      bgcolor: isActive ? '#66bb6a' : 'rgba(255,255,255,0.28)',
+                      bgcolor: started ? '#66bb6a' : 'rgba(255,255,255,0.28)',
                     }}
                   />
                   <Typography variant="caption" fontWeight={700} noWrap sx={{ maxWidth: 110 }}>
                     {formatGatewayTypeLabel(type) || type}
                   </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: started ? '#81c784' : 'rgba(255,255,255,0.45)',
+                    }}
+                  >
+                    {started ? 'Running' : 'Stopped'}
+                  </Typography>
                   <Button
                     size="small"
                     disabled={submitting}
-                    onClick={() => void handleTypeAction(type, isActive ? 'stop' : 'start')}
+                    onClick={() => void handleTypeAction(type, started ? 'stop' : 'start')}
                     sx={{
                       minWidth: 58,
                       height: 26,
@@ -515,17 +586,17 @@ export function WhatsappMidPage() {
                       textTransform: 'none',
                       borderRadius: 999,
                       border: '1px solid',
-                      borderColor: isActive ? 'rgba(239,83,80,0.5)' : 'rgba(102,187,106,0.5)',
-                      color: isActive ? '#ef9a9a' : '#a5d6a7',
-                      bgcolor: isActive ? 'rgba(239,83,80,0.1)' : 'rgba(102,187,106,0.1)',
+                      borderColor: started ? 'rgba(239,83,80,0.5)' : 'rgba(102,187,106,0.5)',
+                      color: started ? '#ef9a9a' : '#a5d6a7',
+                      bgcolor: started ? 'rgba(239,83,80,0.1)' : 'rgba(102,187,106,0.1)',
                       '&:hover': {
-                        borderColor: isActive ? '#ef5350' : '#66bb6a',
-                        bgcolor: isActive ? 'rgba(239,83,80,0.18)' : 'rgba(102,187,106,0.18)',
+                        borderColor: started ? '#ef5350' : '#66bb6a',
+                        bgcolor: started ? 'rgba(239,83,80,0.18)' : 'rgba(102,187,106,0.18)',
                       },
                       '&.Mui-disabled': { opacity: 0.55 },
                     }}
                   >
-                    {busy ? '…' : isActive ? 'Stop' : 'Start'}
+                    {busy ? '…' : started ? 'Stop' : 'Start'}
                   </Button>
                 </Stack>
               );
@@ -562,7 +633,9 @@ export function WhatsappMidPage() {
               pr: 0.5,
             }}
           >
-            {groupedByName.map((group) => (
+            {groupedByName.map((group) => {
+              const runLabel = gatewayMidGroupRunLabel(group.rows);
+              return (
               <Box key={group.name} sx={{ flexShrink: 0 }}>
                 <Stack direction="row" alignItems="center" spacing={1.5} sx={groupHeaderSx}>
                   <Box
@@ -582,6 +655,19 @@ export function WhatsappMidPage() {
                     </Typography>
                     <Typography variant="subtitle1" fontWeight={700} noWrap>
                       {group.name}
+                      {runLabel ? (
+                        <Typography
+                          component="span"
+                          variant="caption"
+                          sx={{
+                            ml: 1,
+                            fontWeight: 700,
+                            color: runLabel === 'Running' ? '#81c784' : 'text.secondary',
+                          }}
+                        >
+                          · {runLabel}
+                        </Typography>
+                      ) : null}
                     </Typography>
                   </Box>
                   <Box
@@ -611,7 +697,8 @@ export function WhatsappMidPage() {
                   paper
                 />
               </Box>
-            ))}
+              );
+            })}
           </Box>
         )}
       </TablePanel>
@@ -628,6 +715,15 @@ export function WhatsappMidPage() {
                 options={typeOptions}
                 value={form.type || null}
                 getOptionLabel={(option) => formatGatewayTypeLabel(option) || option}
+                filterOptions={(options, state) => {
+                  const q = state.inputValue.trim().toLowerCase();
+                  if (!q) return options;
+                  return options.filter((option) => {
+                    const raw = String(option || '').toLowerCase();
+                    const label = (formatGatewayTypeLabel(option) || option).toLowerCase();
+                    return raw.includes(q) || label.includes(q);
+                  });
+                }}
                 onChange={(_e, value) => {
                   const nextType = value || '';
                   setField('type', nextType);
@@ -649,6 +745,7 @@ export function WhatsappMidPage() {
                     {...params}
                     label="Type"
                     size="small"
+                    placeholder="Search type…"
                     error={Boolean(errors.type)}
                     helperText={
                       errors.type ||
@@ -662,6 +759,15 @@ export function WhatsappMidPage() {
                 freeSolo
                 options={nameOptions}
                 value={form.name}
+                filterOptions={(options, state) => {
+                  const q = state.inputValue.trim().toLowerCase();
+                  if (!q) return options;
+                  return options.filter((option) =>
+                    String(option || '')
+                      .toLowerCase()
+                      .includes(q),
+                  );
+                }}
                 onChange={(_e, value) => {
                   const nextName = value || '';
                   setField('name', nextName);
@@ -682,6 +788,7 @@ export function WhatsappMidPage() {
                     {...params}
                     label="Name"
                     size="small"
+                    placeholder="Search name…"
                     error={Boolean(errors.name)}
                     helperText={errors.name}
                   />
@@ -703,6 +810,15 @@ export function WhatsappMidPage() {
                   freeSolo
                   options={midOptions}
                   value={form.mid}
+                  filterOptions={(options, state) => {
+                    const q = state.inputValue.trim().toLowerCase();
+                    if (!q) return options;
+                    return options.filter((option) =>
+                      String(option || '')
+                        .toLowerCase()
+                        .includes(q),
+                    );
+                  }}
                   onChange={(_e, value) => setField('mid', value || '')}
                   onInputChange={(_e, value) => setField('mid', value)}
                   renderInput={(params) => (
@@ -710,6 +826,7 @@ export function WhatsappMidPage() {
                       {...params}
                       label="MID"
                       size="small"
+                      placeholder="Search MID…"
                       error={Boolean(errors.mid)}
                       helperText={errors.mid}
                     />

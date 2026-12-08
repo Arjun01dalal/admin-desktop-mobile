@@ -27,11 +27,15 @@
   --dar-chip-border: #efd7b4;
 }
 
+.dar-page,
+.MuiDialog-paper.dar-dialog {
+  /* Inter from --app-font-family (theme/typography.ts → applyAppTypographyVars). */
+  font-family: var(--app-font-family);
+}
+
 .dar-page {
   padding: 0 14px 20px;
-  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   color: var(--dar-ink);
-  font-size: 13px;
   background: var(--dar-page-bg);
   min-height: 100%;
 }
@@ -247,7 +251,7 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   box-shadow: none !important;
   min-height: 30px !important;
   padding: 4px 14px !important;
-  font-size: 12px !important;
+  font-size: 0.875rem !important;
   background: var(--dar-accent) !important;
   color: #111 !important;
   border: 1px solid var(--dar-accent-border) !important;
@@ -270,7 +274,7 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 .dar-btn--dialog.MuiButton-root {
   min-height: 38px !important;
   padding: 6px 18px !important;
-  font-size: 14px !important;
+  font-size: 0.875rem !important;
 }
 
 .dar-link.MuiButton-root {
@@ -309,12 +313,25 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   background: var(--dar-off-bg);
   color: var(--dar-off-ink);
   border-color: var(--dar-line);
+  letter-spacing: 0.01em;
+}
+
+html[data-color-mode='dark'] .dar-pill.is-off {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d2d6de;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .dar-pill.is-soft {
   background: var(--dar-soft);
   color: var(--dar-accent-dark);
   border-color: var(--dar-chip-border);
+}
+
+.dar-pill.is-warn {
+  background: rgba(241, 161, 68, 0.16);
+  color: var(--dar-accent-dark);
+  border-color: rgba(241, 161, 68, 0.45);
 }
 
 /* —— Toolbar (critical: MUI width) —— */
@@ -455,8 +472,47 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   width: calc(100% - 48px) !important;
 }
 
+.MuiDialog-paper.dar-dialog.dar-dialog--wide:has(.dar-form--request) {
+  max-width: min(1040px, calc(100vw - 32px)) !important;
+  max-height: calc(100vh - 24px) !important;
+  overflow: hidden !important;
+}
+
+.MuiDialog-paper.dar-dialog.dar-dialog--wide:has(.dar-form--request) .MuiDialogContent-root {
+  overflow: visible !important;
+  flex: 0 1 auto !important;
+}
+
+.dar-request-form__title.dar-dialog__title {
+  padding: 20px 28px 14px !important;
+}
+
+.dar-request-form__title .dar-dialog__title-strong {
+  font-size: 1.125rem; /* theme h5 */
+}
+
+.dar-request-form__title .dar-dialog__title-span {
+  margin-top: 6px;
+  font-size: 0.875rem;
+}
+
+.dar-request-form .dar-dialog__actions {
+  padding: 14px 28px 20px !important;
+}
+
 .MuiDialog-paper.dar-dialog.dar-dialog--list {
   max-width: 1120px !important;
+}
+
+.MuiDialog-paper.dar-dialog.dar-dialog--entries,
+.MuiDialog-paper.dar-dialog.dar-dialog--ledger {
+  max-width: min(1480px, calc(100vw - 32px)) !important;
+  width: calc(100% - 32px) !important;
+  max-height: calc(100vh - 32px) !important;
+  height: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 
 .dar-dialog__title {
@@ -467,7 +523,7 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 
 .dar-dialog__title-strong {
   display: block;
-  font-size: 20px;
+  font-size: 1.125rem; /* theme h5 */
   font-weight: 800;
   color: var(--dar-ink);
 }
@@ -475,7 +531,7 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 .dar-dialog__title-span {
   display: block;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 0.875rem; /* body @ 16px root */
   font-weight: 500;
   color: var(--dar-muted);
   line-height: 1.45;
@@ -508,15 +564,70 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   padding: 22px 28px 12px !important;
 }
 
+.dar-form.dar-form--request {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 18px;
+  padding: 18px 28px 12px !important;
+  overflow: visible;
+  align-items: stretch;
+}
+
+.dar-form.dar-form--request .MuiOutlinedInput-root {
+  min-height: 44px;
+}
+
 .dar-form .span-2,
 .dar-form .span-2.MuiFormControl-root {
   grid-column: 1 / -1;
 }
 
+.dar-form.dar-form--request .span-2,
+.dar-form.dar-form--request .span-2.MuiFormControl-root {
+  grid-column: 1 / -1;
+}
+
 .dar-form .MuiOutlinedInput-root {
   border-radius: 8px;
-  font-size: 14px;
   min-height: 46px;
+}
+
+.dar-form-section {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 2px 0 0;
+  padding: 0 0 2px;
+  border: none;
+  border-bottom: 1px solid var(--dar-line);
+  background: transparent;
+  border-radius: 0;
+}
+
+.dar-form-section:first-child {
+  margin-top: 0;
+}
+
+.dar-form-section__title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dar-accent-dark);
+}
+
+.dar-form-section__hint {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dar-muted);
+  line-height: 1.3;
+}
+
+@media (max-width: 900px) {
+  .dar-form.dar-form--request {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 /* —— Modal / list tables —— */
@@ -599,14 +710,95 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   flex-wrap: nowrap;
 }
 
+.dar-balance-table .dar-actions,
+.dar-actions--balance {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  width: 100%;
+  min-height: 28px;
+}
+
+.dar-actions--balance .dar-link.MuiButton-root,
+.dar-actions--balance .dar-complete-label,
+.dar-actions--balance .dar-request-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 26px !important;
+  margin: 0 !important;
+  vertical-align: middle;
+}
+
+.dar-actions--balance .dar-complete-label {
+  padding: 0 4px;
+  line-height: 26px !important;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dar-muted);
+}
+
+.dar-actions--balance .dar-link.MuiButton-root {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  border-radius: 999px !important;
+}
+
+.dar-actions--balance .dar-link.MuiButton-root:not(.dar-request-link) {
+  min-width: 52px !important;
+  font-weight: 800 !important;
+  border: 1px solid transparent !important;
+}
+
+.dar-actions--balance .dar-link.MuiButton-root:not(.dar-request-link):hover {
+  border-color: var(--dar-chip-border) !important;
+  background: rgba(241, 161, 68, 0.12) !important;
+}
+
+.dar-actions--balance .dar-request-link.MuiButton-root {
+  min-width: 0 !important;
+  width: auto !important;
+  gap: 5px !important;
+  padding: 0 10px !important;
+  border: 1px solid rgba(241, 161, 68, 0.45) !important;
+  border-radius: 999px !important;
+  background: rgba(241, 161, 68, 0.1) !important;
+  color: var(--dar-accent-dark) !important;
+}
+
+.dar-actions--balance .dar-request-link.MuiButton-root:hover {
+  background: rgba(241, 161, 68, 0.22) !important;
+  border-color: var(--dar-accent) !important;
+  color: var(--dar-ink) !important;
+}
+
+.dar-actions--balance .dar-request-icon {
+  font-size: 15px !important;
+  color: inherit !important;
+  display: block;
+  line-height: 1;
+}
+
+.dar-actions--balance .dar-request-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
 .dar-name {
   font-weight: 800;
   color: var(--dar-ink);
 }
 
 .dar-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--app-mono-family);
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -670,7 +862,7 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 
 .dar-balance-table {
   width: 100%;
-  min-width: 920px;
+  min-width: 1100px;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -683,10 +875,10 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 }
 
 .dar-balance-th {
-  padding: 11px 10px;
+  padding: 12px 12px;
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #111;
   text-align: center;
@@ -705,7 +897,7 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 }
 
 .dar-balance-td {
-  padding: 12px 10px;
+  padding: 14px 12px;
   font-size: 13px;
   font-weight: 400;
   color: var(--dar-ink);
@@ -717,31 +909,44 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   overflow: hidden;
 }
 
+.dar-balance-td.dar-balance-td--mid {
+  text-align: left;
+  overflow: visible;
+}
+
+.dar-balance-td.dar-action-cell {
+  overflow: visible;
+}
+
 .dar-balance-table col.dar-col-sr {
-  width: 64px;
+  width: 58px;
 }
 .dar-balance-table col.dar-col-mid {
-  width: 12%;
-}
-.dar-balance-table col.dar-col-sub {
   width: 22%;
 }
+.dar-balance-table col.dar-col-sub {
+  width: 18%;
+}
 .dar-balance-table col.dar-col-date {
-  width: 110px;
+  width: 108px;
 }
 .dar-balance-table col.dar-col-open,
 .dar-balance-table col.dar-col-close {
-  width: 12%;
+  width: 10%;
 }
 .dar-balance-table col.dar-col-status {
-  width: 120px;
+  width: 118px;
 }
 .dar-balance-table col.dar-col-action {
-  width: 100px;
+  width: 200px;
 }
 
 .dar-balance-table tbody tr:last-child .dar-balance-td {
   border-bottom: none;
+}
+
+.dar-balance-table tbody tr:nth-child(even) .dar-balance-td {
+  background: var(--dar-row-alt);
 }
 
 .dar-balance-table tbody tr:hover .dar-balance-td {
@@ -750,12 +955,14 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 
 .dar-sr-no {
   color: var(--dar-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .dar-subadmin-details {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   align-items: center;
   min-width: 0;
   max-width: 100%;
@@ -763,17 +970,21 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 
 .dar-subadmin-details__name {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--dar-ink);
+  line-height: 1.3;
 }
 
 .dar-subadmin-details__id {
-  font-size: 11px !important;
+  display: block;
+  font-size: 10px !important;
   color: var(--dar-muted);
-  word-break: break-all;
-  white-space: normal;
-  line-height: 1.25;
-  max-width: 100%;
+  line-height: 1.3;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.9;
 }
 
 .dar-balance-cell {
@@ -781,11 +992,210 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.dar-balance-cell .dar-info-btn {
+  flex-shrink: 0;
+}
+
+.dar-mid-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+.dar-mid-cell__name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  color: var(--dar-ink);
+  line-height: 1.25;
+}
+
+.dar-mid-cell__tools {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.dar-mid-cell__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dar-mid-cell__title .dar-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.dar-mid-cell__title .dar-info-btn {
+  flex: 0 0 auto;
+}
+
+/* —— GST / commission charge form (MidPanel create/edit, MidChargeCell dialog) —— */
+.dar-form--single {
+  grid-template-columns: 1fr;
+}
+
+.dar-charge-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.dar-charge-form {
+  border: 1px solid var(--dar-line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--dar-soft);
+  display: grid;
+  gap: 10px;
+}
+
+.dar-charge-form__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dar-charge-form__head strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dar-ink);
+}
+
+/* —— GST / commission chips (MID list + MID daily balance column) —— */
+.dar-charge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.dar-charge-chip {
+  border: 1px solid var(--dar-chip-border);
+  background: var(--dar-chip-bg);
+  border-radius: 999px;
+  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--dar-muted);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.dar-charge-chip:hover {
+  border-color: var(--dar-accent);
+  color: var(--dar-ink);
+}
+
+.dar-charge-chip em {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--dar-ink);
+  letter-spacing: 0.01em;
+}
+
+.dar-charge-chip span {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.dar-charge-chip.is-add {
+  border-style: dashed;
+  border-color: rgba(241, 161, 68, 0.55);
+  color: var(--dar-accent-dark);
+  background: rgba(241, 161, 68, 0.08);
+}
+
+.dar-charge-chip.is-add:hover {
+  background: rgba(241, 161, 68, 0.16);
+  border-color: var(--dar-accent);
+}
+
+.dar-charge-chip.is-on {
+  border-style: solid;
+  border-color: rgba(241, 161, 68, 0.55);
+  background: rgba(241, 161, 68, 0.12);
+  color: var(--dar-accent-dark);
+}
+
+.dar-charge-chip.is-pending {
+  border-style: solid;
+  border-color: rgba(252, 211, 77, 0.55);
+  background: rgba(252, 211, 77, 0.14);
+  color: #f6d36a;
+}
+
+.dar-charge-chip.is-pending em,
+.dar-charge-chip.is-pending span {
+  color: inherit;
+}
+
+html[data-color-mode='light'] .dar-charge-chip.is-pending,
+html:not([data-color-mode='dark']) .dar-charge-chip.is-pending {
+  color: #92400e;
+}
+
+.dar-charge-chip.is-paid {
+  border-style: solid;
+  border-color: var(--dar-ok-border);
+  background: var(--dar-ok-bg);
+  color: var(--dar-ok);
+}
+
+.dar-charge-chip.is-paid em,
+.dar-charge-chip.is-paid span {
+  color: inherit;
+}
+
+.dar-charge-chip.is-paid em {
+  font-weight: 800;
+}
+
+.dar-date-cell {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.dar-pending {
+  color: var(--dar-accent-dark);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .dar-balance-amount {
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .dar-info-btn.MuiIconButton-root {
@@ -840,10 +1250,87 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
   color: var(--dar-muted);
 }
 
+.dar-file-field--card {
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--dar-chip-border);
+  background: rgba(241, 161, 68, 0.05);
+  box-sizing: border-box;
+  min-height: 40px;
+  justify-content: center;
+}
+
+.dar-file-field--inline {
+  padding: 12px 14px;
+  gap: 8px;
+}
+
+.dar-file-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dar-file-field--card.has-file {
+  border-style: solid;
+  border-color: rgba(241, 161, 68, 0.45);
+  background: rgba(241, 161, 68, 0.1);
+}
+
+.dar-file-field--card > label,
+.dar-file-field__head > label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--dar-ink);
+}
+
+.dar-file-field--inline input[type='file'] {
+  max-width: 100%;
+  font-size: 11px;
+}
+
+.dar-file-field__hint,
+.dar-file-field__empty {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dar-muted);
+}
+
+.dar-file-field--card input[type='file'] {
+  font-size: 12px;
+  color: var(--dar-muted);
+}
+
+.dar-file-field__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dar-file-field__clear {
+  border: none;
+  background: transparent;
+  color: var(--dar-accent-dark);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.dar-file-field__clear:hover {
+  text-decoration: underline;
+  color: var(--dar-ink);
+}
+
 .dar-file-name {
   font-size: 12px;
   font-weight: 700;
   color: var(--dar-ink);
+  word-break: break-all;
 }
 
 .dar-img-link {
@@ -976,4 +1463,434 @@ html[data-color-mode='dark'] .MuiDialog-paper.dar-dialog {
 .dar-detail-card__footer-id {
   font-size: 12px;
   color: var(--dar-ink);
+}
+
+/* ---- MID ledger dialog ---- */
+
+.dar-dialog--ledger .dar-dialog__title,
+.dar-dialog--entries .dar-dialog__title {
+  flex-shrink: 0;
+  padding: 20px 24px 12px !important;
+}
+
+.dar-dialog--ledger .dar-toolbar--modal {
+  flex-shrink: 0;
+  padding: 14px 24px !important;
+}
+
+.dar-dialog--ledger .dar-modal-list,
+.dar-dialog--entries .dar-modal-list {
+  padding: 0 0 12px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+.dar-dialog--ledger .dar-table-wrap--modal {
+  margin: 0;
+  max-height: min(38vh, 360px);
+}
+
+.dar-dialog--ledger .dar-table-wrap--modal .table.table-view {
+  min-width: 860px;
+}
+
+.dar-dialog--ledger .dar-dialog__actions,
+.dar-dialog--ledger .MuiDialogActions-root {
+  flex-shrink: 0;
+  padding: 12px 24px 18px !important;
+  border-top: 1px solid var(--dar-line);
+  margin: 0 !important;
+}
+
+.dar-entry-section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--dar-ink);
+}
+
+.dar-entry-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: auto;
+  max-height: min(70vh, 640px);
+}
+
+.dar-entry-detail__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.dar-entry-detail__meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--dar-chip-border);
+  border-radius: 10px;
+  background: var(--dar-soft);
+}
+
+.dar-entry-detail__meta em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dar-accent-dark);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.dar-entry-detail__meta strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dar-ink);
+}
+
+.dar-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 24px 8px;
+  box-sizing: border-box;
+}
+
+.dar-ledger__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dar-ledger__identity h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--dar-ink);
+  text-transform: capitalize;
+}
+
+.dar-ledger__identity p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--dar-muted);
+}
+
+.dar-ledger__hero {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.dar-ledger__hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--dar-chip-border);
+  border-radius: 12px;
+  background: var(--dar-soft);
+  min-width: 0;
+}
+
+.dar-ledger__hero-card.is-expected {
+  background: var(--dar-head-bg);
+  border-color: var(--dar-accent-border);
+}
+
+.dar-ledger__hero-card em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dar-accent-dark);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.dar-ledger__hero-card strong {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--dar-ink);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dar-ledger__hero-card span {
+  font-size: 12px;
+  color: var(--dar-muted);
+}
+
+.dar-ledger__hero-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dar-accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.dar-ledger__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dar-ledger__stats > div,
+.dar-ledger__stat-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--dar-line);
+  border-radius: 10px;
+  background: var(--dar-surface);
+  text-align: left;
+}
+
+.dar-ledger__stat-btn {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dar-ledger__stat-btn:hover {
+  border-color: var(--dar-accent);
+  background: var(--dar-soft);
+}
+
+.dar-ledger__stat-btn.is-active {
+  border-color: var(--dar-accent-border);
+  background: var(--dar-head-bg);
+  box-shadow: inset 0 0 0 1px var(--dar-chip-border);
+}
+
+.dar-ledger__stats em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dar-accent-dark);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.dar-ledger__stats strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--dar-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.dar-ledger__stats span {
+  font-size: 11px;
+  color: var(--dar-muted);
+}
+
+.dar-ledger__section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dar-ledger__section-head .dar-entry-section-title {
+  margin: 0;
+}
+
+.dar-ledger__table-wrap {
+  border: 1px solid var(--dar-chip-border);
+  border-radius: 12px;
+  overflow: auto;
+  background: var(--dar-surface);
+}
+
+.dar-ledger__table th {
+  white-space: nowrap;
+  background: var(--dar-head-bg);
+}
+
+.dar-ledger__table td {
+  vertical-align: middle;
+}
+
+.dar-ledger__type {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  background: var(--dar-off-bg);
+  color: var(--dar-off-ink);
+}
+
+.dar-ledger__type.is-debit {
+  color: #d92d20 !important;
+  background: #fef3f2 !important;
+}
+
+.dar-ledger__type.is-credit {
+  color: #039855 !important;
+  background: #ecfdf3 !important;
+}
+
+.dar-ledger__table .dar-balance-amount,
+.dar-ledger__table .dar-balance-amount.is-debit,
+.dar-ledger__table .dar-balance-amount.is-credit {
+  color: var(--dar-ink) !important;
+  font-weight: 800;
+}
+
+.dar-ledger__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--dar-line);
+  font-size: 11px;
+  color: var(--dar-muted);
+}
+
+.dar-ledger__raw {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--dar-chip-border);
+  border-radius: 10px;
+  background: var(--dar-soft);
+  font-size: 12px;
+  overflow: auto;
+  max-height: 220px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 1100px) {
+  .dar-ledger__hero {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dar-ledger__hero-arrow {
+    display: none;
+  }
+
+  .dar-ledger__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .dar-ledger__hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dar-day-report__chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border: 1px solid #f0dfc4;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffdf8 0%, #fff7ec 100%);
+}
+
+.dar-day-report__chart-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1a1a1a;
+}
+
+.dar-day-report__chart-head span {
+  font-size: 11px;
+  color: #777;
+}
+
+.dar-pie3d {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.2fr) minmax(180px, 0.8fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.dar-pie3d__visual {
+  display: flex;
+  justify-content: center;
+}
+
+.dar-pie3d__svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+}
+
+.dar-pie3d__shadow {
+  fill: rgba(120, 90, 40, 0.16);
+}
+
+.dar-pie3d__slice-label {
+  fill: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 2px;
+}
+
+.dar-pie3d__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dar-pie3d__legend-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dar-pie3d__swatch {
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+.dar-pie3d__legend-item strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #222;
+}
+
+.dar-pie3d__legend-item em {
+  display: block;
+  font-size: 11px;
+  font-style: normal;
+  color: #666;
+}
+
+.dar-pie3d__empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: #777;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .dar-pie3d {
+    grid-template-columns: 1fr;
+  }
+
+  .dar-charge-form-grid {
+    grid-template-columns: 1fr;
+  }
 }

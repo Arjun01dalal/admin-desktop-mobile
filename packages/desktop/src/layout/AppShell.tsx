@@ -184,6 +184,7 @@ function AppShellInner({ onLogout, onUserChanged }: Props) {
       paths.push(
         '/caller-responsibility/deposit-list',
         '/caller-responsibility/bot-users',
+        '/caller-responsibility/automation-bot-calls',
         '/caller-responsibility/details',
       );
     }

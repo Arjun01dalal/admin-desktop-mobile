@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined';
 import PlayArrowOutlinedIcon from '@mui/icons-material/PlayArrowOutlined';
-import { Button, Stack } from '@mui/material';
+import { Button, Stack, Tooltip } from '@mui/material';
 import { gtelHeroBtnSx } from './styles';
 
 export type GtelHeroActionId = 'dashboard' | 'call' | 'callStart';
@@ -16,6 +16,8 @@ type ActionDef = {
   icon: ReactNode;
   show: boolean;
   onClick: () => void;
+  disabled?: boolean;
+  title?: string;
 };
 
 const ICONS: Record<GtelHeroActionId, ReactNode> = {
@@ -30,6 +32,8 @@ type Props = {
   onDashboard?: () => void;
   onCall?: () => void;
   onCallStart?: () => void;
+  callDisabled?: boolean;
+  callDisabledTitle?: string;
 };
 
 export function GtelHeroActions({
@@ -38,6 +42,8 @@ export function GtelHeroActions({
   onDashboard,
   onCall,
   onCallStart,
+  callDisabled = false,
+  callDisabledTitle,
 }: Props) {
   const actions: ActionDef[] = (
     [
@@ -50,17 +56,21 @@ export function GtelHeroActions({
       },
       {
         id: 'call' as const,
-        label: 'Call',
+        label: callDisabled ? 'On Break' : 'Call',
         icon: ICONS.call,
         show: showCall && Boolean(onCall),
         onClick: () => onCall?.(),
+        disabled: callDisabled,
+        title: callDisabledTitle,
       },
       {
         id: 'callStart' as const,
-        label: 'Call Start',
+        label: callDisabled ? 'On Break' : 'Call Start',
         icon: ICONS.callStart,
         show: showCall && Boolean(onCallStart),
         onClick: () => onCallStart?.(),
+        disabled: callDisabled,
+        title: callDisabledTitle,
       },
     ] satisfies ActionDef[]
   ).filter((a) => a.show);
@@ -69,18 +79,28 @@ export function GtelHeroActions({
 
   return (
     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-      {actions.map((action) => (
-        <Button
-          key={action.id}
-          variant="contained"
-          disableElevation
-          startIcon={action.icon}
-          onClick={action.onClick}
-          sx={gtelHeroBtnSx}
-        >
-          {action.label}
-        </Button>
-      ))}
+      {actions.map((action) => {
+        const btn = (
+          <Button
+            key={action.id}
+            variant="contained"
+            disableElevation
+            disabled={action.disabled}
+            startIcon={action.icon}
+            onClick={action.onClick}
+            sx={gtelHeroBtnSx}
+          >
+            {action.label}
+          </Button>
+        );
+        return action.title ? (
+          <Tooltip key={action.id} title={action.title}>
+            <span>{btn}</span>
+          </Tooltip>
+        ) : (
+          btn
+        );
+      })}
     </Stack>
   );
 }

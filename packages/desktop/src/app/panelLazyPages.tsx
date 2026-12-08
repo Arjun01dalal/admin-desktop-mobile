@@ -22,6 +22,10 @@ const ActiveBotUsersPage = lazyNamed(
   () => import('@/screens/panel/callerResponsibility/ActiveBotUsersPage'),
   'ActiveBotUsersPage',
 );
+const AutomationBotCallsPage = lazyNamed(
+  () => import('@/screens/panel/callerResponsibility/AutomationBotCallsPage'),
+  'AutomationBotCallsPage',
+);
 const CallerDetailsPage = lazyNamed(
   () => import('@/screens/panel/callerResponsibility/CallerDetailsPage'),
   'CallerDetailsPage',
@@ -51,6 +55,10 @@ const GtelCallsPage = lazyNamed(() => import('@/screens/panel/GtelCallsPage'), '
 const GtelCallerDashboardPage = lazyNamed(
   () => import('@/screens/panel/GtelCallerDashboardPage'),
   'GtelCallerDashboardPage',
+);
+const BreakReportsPage = lazyNamed(
+  () => import('@/screens/panel/BreakReportsPage'),
+  'BreakReportsPage',
 );
 const NewRegistersPage = lazyNamed(
   () => import('@/screens/panel/NewRegistersPage'),
@@ -219,11 +227,23 @@ const CallerWiseDepositPendingPage = lazyNamed(
   'CallerWiseDepositPendingPage',
 );
 const DepositPage = lazyNamed(() => import('@/screens/panel/DepositPage'), 'DepositPage');
+const AppNotificationsPage = lazyNamed(
+  () => import('@/screens/panel/AppNotificationsPage'),
+  'AppNotificationsPage',
+);
+const DepositWithdrawalLinksPage = lazyNamed(
+  () => import('@/screens/panel/DepositWithdrawalLinksPage'),
+  'DepositWithdrawalLinksPage',
+);
 const StateWiseDepositPage = lazyNamed(
   () => import('@/screens/panel/StateWiseDepositPage'),
   'StateWiseDepositPage',
 );
 const WithdrawalPage = lazyNamed(() => import('@/screens/panel/WithdrawalPage'), 'WithdrawalPage');
+const WithdrawalConsentPage = lazyNamed(
+  () => import('@/screens/panel/WithdrawalConsentPage'),
+  'WithdrawalConsentPage',
+);
 const ActiveUserWithdrawalPage = lazyNamed(
   () => import('@/screens/panel/ActiveUserWithdrawalPage'),
   'ActiveUserWithdrawalPage',
@@ -398,6 +418,7 @@ export {
   CallerResponsibilityPage,
   CallerDepositListPage,
   ActiveBotUsersPage,
+  AutomationBotCallsPage,
   CallerDetailsPage,
   PlayerActivityPage,
   PlayerActivityDetailsPage,
@@ -407,6 +428,7 @@ export {
   CallLogsPage,
   GtelCallsPage,
   GtelCallerDashboardPage,
+  BreakReportsPage,
   NewRegistersPage,
   StateWiseRegistrationPage,
   CoinRemovalPage,
@@ -457,8 +479,11 @@ export {
   UniqueDepositPendingPage,
   CallerWiseDepositPendingPage,
   DepositPage,
+  AppNotificationsPage,
+  DepositWithdrawalLinksPage,
   StateWiseDepositPage,
   WithdrawalPage,
+  WithdrawalConsentPage,
   ActiveUserWithdrawalPage,
   WithdrawalFundPage,
   WithdrawUserDataPage,

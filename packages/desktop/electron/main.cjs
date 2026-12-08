@@ -60,6 +60,7 @@ if (process.env.GOOGLE_API_KEY) {
 
 // Must run before app is ready — makes app:// a secure origin so geolocation works
 // (file:// does not qualify as a secure context for navigator.geolocation).
+// Do not set bypassCSP — panel HTML is served with an explicit CSP header.
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'app',
@@ -69,7 +70,6 @@ protocol.registerSchemesAsPrivileged([
       supportFetchAPI: true,
       corsEnabled: true,
       stream: true,
-      bypassCSP: true,
     },
   },
   {

@@ -56,6 +56,8 @@ export type UserRow = {
   comments?: RegistrationComment[];
   callLogsForNewRegistration?: RegistrationCallLog[];
   callLogs?: RegistrationCallLog[];
+  /** Set when row comes from Play Store Leads API. */
+  isPlayStoreLead?: boolean;
 };
 
 export type UsersListResponse = {

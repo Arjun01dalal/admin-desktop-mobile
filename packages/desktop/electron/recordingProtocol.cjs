@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { getApiBaseUrl, optionalEnv } = require('./config.cjs');
 const { report: reportError } = require('./errorMonitor.cjs');
+const { PANEL_CSP } = require('./securityPolicy.cjs');
 const ctx = require('./ctx.cjs');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
@@ -348,12 +349,18 @@ function resolveDistFile(relPath) {
 function serveDistFile(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = DIST_MIME_TYPES[ext] || 'application/octet-stream';
+  /** @type {Record<string, string>} */
+  const headers = {
+    'Content-Type': contentType,
+    'Cache-Control': 'no-store',
+  };
+  // Enforce CSP on HTML documents (scheme no longer uses bypassCSP).
+  if (ext === '.html') {
+    headers['Content-Security-Policy'] = PANEL_CSP;
+  }
   return new Response(fs.readFileSync(filePath), {
     status: 200,
-    headers: {
-      'Content-Type': contentType,
-      'Cache-Control': 'no-store',
-    },
+    headers,
   });
 }
 

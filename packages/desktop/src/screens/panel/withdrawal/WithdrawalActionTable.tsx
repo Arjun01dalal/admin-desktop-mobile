@@ -36,6 +36,7 @@ import {
 import {
   type WithdrawalRow,
   type ValidationItem,
+  filterManualGatewayOptions,
   MANUAL_GATEWAYS,
 } from '@/screens/panel/withdrawal/types';
 import {
@@ -240,7 +241,7 @@ export function WithdrawalActionTable({
         return;
       }
       if (!bothChecksOk(row)) {
-        toast.warn('Both checks must be OK before lock');
+        toast.warn('Cross check must be OK before lock');
         return;
       }
       const geo = await requireWithdrawalGeo(loc);
@@ -622,10 +623,12 @@ export function WithdrawalActionTable({
 
   const renderCheckCell = useCallback(
     (row: WithdrawalRow, kind: 'first' | 'second') => {
-      const person = kind === 'first' ? row.checkBy : row.crossCheckBy;
+      // Admin: first Check By removed — only Cross Check (second) is actionable.
+      if (kind === 'first') return '—';
+      const person = row.crossCheckBy;
       const orderId = orderIdOf(row);
       const busy = busyId === `${orderId}-${kind}`;
-      const blocked = isTerminal(row) || (kind === 'second' && !row.checkBy?.status);
+      const blocked = isTerminal(row);
 
       if (person?.name) {
         return personCell(`${person.status ? 'OK' : 'Not OK'} by ${person.name}`, person.date);
@@ -890,11 +893,13 @@ export function WithdrawalActionTable({
               }}
             >
               <MenuItem value="">— Choose —</MenuItem>
-              {Array.from(new Set([...MANUAL_GATEWAYS, ...gateways])).map((g) => (
+              {filterManualGatewayOptions(Array.from(new Set([...MANUAL_GATEWAYS, ...gateways]))).map(
+                (g) => (
                 <MenuItem key={g} value={g}>
                   {g}
                 </MenuItem>
-              ))}
+                ),
+              )}
             </TextField>
             <TextField
               select

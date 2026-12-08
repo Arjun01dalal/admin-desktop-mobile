@@ -1,10 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { applyAppTypographyVars } from '@/theme/typography';
 import { installRendererErrorMonitor } from '@/utils/errorMonitor';
 import { unlockNotificationAudio } from '@/utils/showPushToast';
 import '@/styles/tailwind.css';
 import '@/styles/global.css';
 
+applyAppTypographyVars();
 installRendererErrorMonitor();
 
 // Unlock HTMLAudio after first gesture so push sounds can autoplay later.

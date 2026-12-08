@@ -15,6 +15,7 @@ import {
   isNegativeGtelBalance,
   type GtelC2cTarget,
 } from '@astro/shared';
+import { formatDisplayDate } from '@/utils/dates';
 import {
   Box,
   Button,
@@ -216,6 +217,19 @@ export function GtelClick2CallModal({ target, onClose, onEnded }: Props) {
               value={formatGtelBalanceDisplay(call.bonusRaw)}
               danger={isNegativeGtelBalance(call.bonusRaw)}
             />
+            {call.appName || call.lastActivity ? (
+              <Box sx={{ gridColumn: '1 / -1' }}>
+                <Typography fontSize={9} color="text.secondary" fontWeight={700}>
+                  App · Last activity
+                </Typography>
+                <Typography fontSize={11} fontWeight={600} noWrap>
+                  {call.appName || '—'}
+                  {call.lastActivity
+                    ? ` · ${formatDisplayDate(call.lastActivity) || call.lastActivity}`
+                    : ''}
+                </Typography>
+              </Box>
+            ) : null}
           </Box>
         ) : null}
 

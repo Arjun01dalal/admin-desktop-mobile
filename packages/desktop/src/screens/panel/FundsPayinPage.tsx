@@ -232,7 +232,7 @@ export function FundsPayinPage() {
         OrderID: r.orderId,
         UserName: r.userName,
         Status: r.status,
-        UserMobile: r.userMobile,
+        UserMobile: canShowMobile ? r.userMobile : '**********',
         City: r.userCity,
         State: r.userState,
         UserBankName: r.userBankName,
@@ -249,7 +249,7 @@ export function FundsPayinPage() {
         Remark: r.remark,
         UTR: r.utr,
         UserName: r.userName,
-        UserMobile: r.userMobile,
+        UserMobile: canShowMobile ? r.userMobile : '**********',
         CreatedAt: formatDateTime(getCreatedOn(r)),
         UpdatedOn: formatDateTime(getUpdatedOn(r)),
       }));
@@ -261,7 +261,7 @@ export function FundsPayinPage() {
         Reason: r.reason,
         Remark: r.remark,
         UserName: r.userName,
-        UserMobile: r.userMobile,
+        UserMobile: canShowMobile ? r.userMobile : '**********',
         CreatedAt: formatDateTime(getCreatedOn(r)),
         UpdatedOn: formatDateTime(getUpdatedOn(r)),
       }));

@@ -105,7 +105,7 @@ const panelBridge = {
   copyText: (text) => safeInvoke('gcalc:copy-text', String(text ?? '')),
   saveDownload: (filename, base64) =>
     safeInvoke('file:save-download', {
-      filename: String(filename || 'download.xlsx'),
+      filename: String(filename || 'download.bin'),
       base64: String(base64 || ''),
     }),
   recordingUrl: (url) => {

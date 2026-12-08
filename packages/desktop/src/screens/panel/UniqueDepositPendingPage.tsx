@@ -448,6 +448,7 @@ export function UniqueDepositPendingPage() {
     accessibleStates?: string[];
   }>();
   const canShowEmpCode = canShowUniqueDepositEmpCode(admin);
+  const canShowMobile = hasPermission('show_mobile');
   const canChangeStatus = hasPermission('change_status');
   const canDownload = hasPermission('show_download_botton');
   const canWhatsApp = hasPermission('whatsapp_icon');
@@ -736,7 +737,7 @@ export function UniqueDepositPendingPage() {
       UserName: row.userName || '',
       AppCode: appCodeForName(row.clientName),
       DPId: row.userId || '',
-      Mobile: row.userMobile || row.mobile || '',
+      Mobile: canShowMobile ? row.userMobile || row.mobile || '' : '**********',
       Amount: row.amount ?? '',
       State: row.userState || row.state || '',
       City: row.userCity || row.city || '',
@@ -752,7 +753,7 @@ export function UniqueDepositPendingPage() {
       sheetName: 'Deposit Data',
       filename: `unique_pending_data_${Date.now()}.xlsx`,
     });
-  }, [displayRows, canShowEmpCode]);
+  }, [displayRows, canShowEmpCode, canShowMobile]);
 
   const toCallingItem = useCallback(
     (row: UniquePendingRow): UserRow => ({

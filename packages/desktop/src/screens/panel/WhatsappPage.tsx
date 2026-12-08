@@ -19,6 +19,8 @@ import SearchIcon from '@mui/icons-material/Search';
 import SendIcon from '@mui/icons-material/Send';
 import { toast } from 'react-toastify';
 import { secureApi } from '@/api/secureClient';
+import { hasPermission, Permissions } from '@/auth/permissions';
+import { maskMobile } from '@/screens/panel/shared';
 import { copyToClipboard } from '@/utils/clipboard';
 import {
   buildExotelWhatsappSend,
@@ -55,6 +57,7 @@ function Avatar({ name }: { name: string }) {
 }
 
 export function WhatsappPage() {
+  const canShowMobile = hasPermission(Permissions.show_mobile);
   const chrome = waChrome(useTheme());
   const [message, setMessage] = useState('');
   const [image, setImage] = useState<string | null>(null);
@@ -349,18 +352,20 @@ export function WhatsappPage() {
                   </Typography>
                   <Stack direction="row" alignItems="center" gap={0.5}>
                     <Typography fontSize={12} color="text.secondary" noWrap>
-                      {selectedUser}
+                      {maskMobile(selectedUser, canShowMobile)}
                     </Typography>
-                    <IconButton
-                      size="small"
-                      onClick={() => {
-                        void copyToClipboard(selectedUser, {
-                          successMessage: 'Phone number copied',
-                        });
-                      }}
-                    >
-                      <ContentCopyIcon sx={{ fontSize: 14 }} />
-                    </IconButton>
+                    {canShowMobile ? (
+                      <IconButton
+                        size="small"
+                        onClick={() => {
+                          void copyToClipboard(selectedUser, {
+                            successMessage: 'Phone number copied',
+                          });
+                        }}
+                      >
+                        <ContentCopyIcon sx={{ fontSize: 14 }} />
+                      </IconButton>
+                    ) : null}
                   </Stack>
                 </Box>
               </Stack>

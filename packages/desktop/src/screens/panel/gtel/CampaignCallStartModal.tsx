@@ -207,7 +207,7 @@ export function CampaignCallStartModal({
     return (
       <GtelBusyDock
         title="Call Start paused"
-        phoneMasked={callingPhone}
+        phoneMasked={maskGtelPhone(String(callingPhone || ''), canShowMobile)}
         onClose={onClose}
       />
     );

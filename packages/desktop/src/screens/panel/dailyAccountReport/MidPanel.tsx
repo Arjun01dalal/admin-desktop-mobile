@@ -12,7 +12,17 @@ import {
   Tabs,
   TextField,
 } from '@mui/material';
-import { MID_SOURCES, PAGE_SIZE, bankOptionLabel, omitEmpty, sourceLabel } from '@astro/shared/dailyAccountReport';
+import {
+  MID_SOURCES,
+  PAGE_SIZE,
+  bankOptionLabel,
+  normalizeMidKey,
+  omitEmpty,
+  sourceLabel,
+  type MidChargeKind,
+} from '@astro/shared/dailyAccountReport';
+import { hasPermission, Permissions } from '@/auth/permissions';
+import { maskMobile } from '@/screens/panel/shared';
 import { createMid, darApiErrorMessage, fetchBankAccounts, fetchMids, updateMid } from './api';
 import type { BankAccount, MidRecord, UpdatedBy } from './api';
 import { DarVirtualTable } from './DarVirtualTable';
@@ -28,6 +38,17 @@ import {
   TableLoader,
 } from './darUi';
 import { dar } from './darStyles';
+import {
+  MidChargeChips,
+  MidChargeEditorDialog,
+  MidChargeFormFields,
+  chargeFormFromInfo,
+  emptyChargeForm,
+  syncMidCharges,
+  type ChargeFormSlice,
+  type MidChargeEditState,
+  type MidChargeTarget,
+} from './MidChargeControls';
 
 const emptyForm = {
   mid: '',
@@ -38,6 +59,8 @@ const emptyForm = {
   source: 'manual',
   sourceAccountId: '',
   status: 'active',
+  gst: emptyChargeForm(),
+  commission: emptyChargeForm(),
 };
 
 type FormState = typeof emptyForm & { _id?: string };
@@ -50,12 +73,14 @@ type Props = {
 };
 
 export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSaved }: Props) {
+  const canShowMobile = hasPermission(Permissions.show_mobile);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState(0);
   const [sourceFilter, setSourceFilter] = useState('');
   const [banks, setBanks] = useState<BankAccount[]>([]);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [chargeEdit, setChargeEdit] = useState<MidChargeEditState | null>(null);
 
   const list = useDarList<MidRecord>({
     fetchPage: ({ page, search, status, source }) =>
@@ -121,8 +146,12 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
     return active.length ? active : banks;
   }, [banks, form._id]);
 
-  const setField = (key: keyof FormState, value: string) => {
+  const setField = (key: Exclude<keyof FormState, 'gst' | 'commission' | '_id'>, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const setChargeField = (kind: MidChargeKind, next: ChargeFormSlice) => {
+    setForm((current) => ({ ...current, [kind]: next }));
   };
 
   const openModal = (nextTab = 0) => {
@@ -144,13 +173,16 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
       source: row.source || 'manual',
       sourceAccountId: row.sourceAccountId,
       status: row.status || 'active',
+      gst: chargeFormFromInfo(row.gst),
+      commission: chargeFormFromInfo(row.commission),
     });
     setTab(0);
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form._id && !form.mid.trim()) {
+    const normalizedMid = normalizeMidKey(form.mid);
+    if (!form._id && !normalizedMid) {
       toast.error('MID is required');
       return;
     }
@@ -176,6 +208,7 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
 
     setSaving(true);
     try {
+      let midId = form._id || '';
       if (form._id) {
         await updateMid({ ...body, _id: form._id, status: form.status || 'active' });
         toast.success('MID updated');
@@ -183,12 +216,37 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
         await createMid(
           omitEmpty({
             ...body,
-            mid: form.mid.trim(),
+            mid: normalizedMid,
             status: form.status || 'active',
           }),
         );
-        toast.success('MID created');
+        try {
+          const matched = await fetchMids({ page: 1, limit: 20, search: normalizedMid });
+          const created = matched.items.find((row) => normalizeMidKey(row.mid) === normalizedMid);
+          midId = created?._id || '';
+          toast.success(created ? `MID ${created.mid} created` : 'MID created');
+        } catch {
+          toast.success('MID created');
+        }
       }
+
+      if (midId) {
+        try {
+          const previousRow = form._id ? list.rows.find((row) => row._id === form._id) : undefined;
+          await syncMidCharges({
+            midId,
+            gst: form.gst,
+            commission: form.commission,
+            updatedBy,
+            previous: previousRow ? { gst: previousRow.gst, commission: previousRow.commission } : undefined,
+          });
+        } catch (chargeError) {
+          toast.warn(
+            chargeError instanceof Error ? chargeError.message : darApiErrorMessage(chargeError, 'MID saved, but charges failed'),
+          );
+        }
+      }
+
       onSaved?.();
       setForm(emptyForm);
       setTab(1);
@@ -315,6 +373,7 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
                   helperText="Use inactive instead of deleting the MID"
                 />
               ) : null}
+              <MidChargeFormFields gst={form.gst} commission={form.commission} onChange={setChargeField} disabled={saving} />
             </DialogContent>
             <DialogActions className={dar.dialogActions}>
               <Button
@@ -370,6 +429,7 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
                   fullWidth={false}
                   label="Source"
                   value={sourceFilter}
+                  InputLabelProps={{ shrink: true }}
                   SelectProps={{ displayEmpty: true }}
                   onChange={(event) => {
                     setSourceFilter(event.target.value);
@@ -414,11 +474,16 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
                   renderRow={(row) => (
                     <>
                       <td className={dar.td}>
-                        <span className={dar.name}>{row.mid || '-'}</span>
+                        <MidChargeChips
+                          row={row}
+                          onEdit={(kind) => setChargeEdit({ row, kind })}
+                        />
                       </td>
                       <td className={dar.td}>{row.displayName || '-'}</td>
                       <td className={cn(dar.td, dar.mono)}>{row.upiId || '-'}</td>
-                      <td className={cn(dar.td, dar.mono)}>{row.phoneNumber || '-'}</td>
+                      <td className={cn(dar.td, dar.mono)}>
+                        {maskMobile(row.phoneNumber, canShowMobile)}
+                      </td>
                       <td className={dar.td}>{resolveBankLabel(row)}</td>
                       <td className={dar.td}>
                         <SoftPill>{sourceLabel(row.source)}</SoftPill>
@@ -466,6 +531,22 @@ export default function MidPanel({ updatedBy, bankVersion, onCountChange, onSave
           </>
         )}
       </Dialog>
+
+      <MidChargeEditorDialog
+        open={Boolean(chargeEdit)}
+        row={chargeEdit?.row ?? null}
+        kind={chargeEdit?.kind ?? 'gst'}
+        updatedBy={updatedBy}
+        onClose={() => setChargeEdit(null)}
+        onUpdated={(next: MidChargeTarget) => {
+          list.setRows((current) =>
+            current.map((item) =>
+              item._id === next._id ? { ...item, gst: next.gst, commission: next.commission } : item,
+            ),
+          );
+          setChargeEdit((current) => (current ? { ...current, row: next } : current));
+        }}
+      />
     </div>
   );
 }

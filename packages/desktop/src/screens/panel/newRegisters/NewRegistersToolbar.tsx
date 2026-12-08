@@ -52,6 +52,9 @@ type NewRegistersToolbarProps = {
   onRefresh: () => void;
   /** Current page user ids for C2C campaign.push */
   c2cUserIds?: string[];
+  /** Play Store Leads mode (admin NewRegisterUsers toggle). */
+  isPlayStoreLeads?: boolean;
+  onTogglePlayStoreLeads?: () => void;
 };
 
 export function NewRegistersToolbar({
@@ -75,6 +78,8 @@ export function NewRegistersToolbar({
   onApply,
   onRefresh,
   c2cUserIds = [],
+  isPlayStoreLeads = false,
+  onTogglePlayStoreLeads,
 }: NewRegistersToolbarProps) {
   const [open, setOpen] = useState(false);
 
@@ -290,6 +295,27 @@ export function NewRegistersToolbar({
             >
               Apply
             </Button>
+            {onTogglePlayStoreLeads ? (
+              <Button
+                variant="contained"
+                size="small"
+                disabled={loading}
+                onClick={onTogglePlayStoreLeads}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 700,
+                  px: 2,
+                  flex: '0 0 auto',
+                  bgcolor: isPlayStoreLeads ? '#ea580c' : '#16a34a',
+                  color: '#fff',
+                  '&:hover': {
+                    bgcolor: isPlayStoreLeads ? '#c2410c' : '#15803d',
+                  },
+                }}
+              >
+                {isPlayStoreLeads ? 'New Register' : 'Play Store Leads'}
+              </Button>
+            ) : null}
             <AddToC2cCampaignControls userIds={c2cUserIds} disabled={loading} />
             {loading && <CircularProgress size={20} />}
             <Typography

@@ -4,7 +4,12 @@ import { alpha } from '@mui/material/styles';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
-import { formatC2cCreatorLabel, isC2cLeadCampaign, type C2cCampaign } from '@astro/shared';
+import {
+  formatC2cCreatorLabel,
+  formatC2cUpdaterLabel,
+  isC2cLeadCampaign,
+  type C2cCampaign,
+} from '@astro/shared';
 import { type CommonTableColumn } from '@/components/CommonTable';
 import { display } from '@/screens/panel/shared';
 import { formatCreatedStamp } from './format';
@@ -164,6 +169,33 @@ export function useC2cCampaignColumns({
             </Typography>
           </Box>
         ),
+      },
+      {
+        id: 'updated',
+        label: 'Updated by',
+        width: 200,
+        align: 'left',
+        render: (r) => {
+          const name = formatC2cUpdaterLabel(r);
+          const stamp = formatCreatedStamp(r.updatedAt);
+          if (name === '—' && stamp === '—') {
+            return (
+              <Typography variant="body2" color="text.secondary">
+                —
+              </Typography>
+            );
+          }
+          return (
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="body2" fontWeight={700} noWrap>
+                {name}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap display="block">
+                {stamp}
+              </Typography>
+            </Box>
+          );
+        },
       },
       {
         id: 'actions',

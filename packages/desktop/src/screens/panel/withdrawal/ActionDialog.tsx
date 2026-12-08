@@ -10,7 +10,7 @@ import {
 } from '@mui/material';
 import { fieldSx, orangeBtnSx } from '@/screens/panel/transactions/shared';
 import type { MidOption } from '@/screens/panel/transactions/shared';
-import { ACTION_STATUSES, MANUAL_GATEWAYS } from './types';
+import { ACTION_STATUSES, filterManualGatewayOptions, MANUAL_GATEWAYS } from './types';
 import { midLabel } from './logic';
 
 type Props = {
@@ -51,7 +51,7 @@ export function ActionDialog({
   const needsGatewayMid = !['Approved', 'Reverse', 'Rejected', 'on hold'].includes(status);
   const gatewayOptions =
     status === 'Manual Approved'
-      ? Array.from(new Set([...MANUAL_GATEWAYS, ...payoutGateways]))
+      ? filterManualGatewayOptions(Array.from(new Set([...MANUAL_GATEWAYS, ...payoutGateways])))
       : payoutGateways;
 
   return (

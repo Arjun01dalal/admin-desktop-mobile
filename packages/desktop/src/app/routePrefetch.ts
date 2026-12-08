@@ -34,6 +34,8 @@ const LOADERS: Record<string, Loader> = {
     import('@/screens/panel/callerResponsibility/CallerDepositListPage'),
   '/caller-responsibility/bot-users': () =>
     import('@/screens/panel/callerResponsibility/ActiveBotUsersPage'),
+  '/caller-responsibility/automation-bot-calls': () =>
+    import('@/screens/panel/callerResponsibility/AutomationBotCallsPage'),
   '/caller-responsibility/details': () =>
     import('@/screens/panel/callerResponsibility/CallerDetailsPage'),
   '/player-activity': () => import('@/screens/panel/PlayerActivityPage'),
@@ -44,6 +46,7 @@ const LOADERS: Record<string, Loader> = {
   '/call-logs': () => import('@/screens/panel/CallLogsPage'),
   '/gtel-calls': () => import('@/screens/panel/GtelCallsPage'),
   '/gtel-caller-dashboard': () => import('@/screens/panel/GtelCallerDashboardPage'),
+  '/gtel-break-reports': () => import('@/screens/panel/BreakReportsPage'),
   '/new-registers': () => import('@/screens/panel/NewRegistersPage'),
   '/register-user-report': () => import('@/screens/panel/StateWiseRegistrationPage'),
   '/login-report': () => import('@/screens/panel/LoginReportPage'),
@@ -107,8 +110,12 @@ const LOADERS: Record<string, Loader> = {
   '/unique_deposit_pending/caller-wise': () =>
     import('@/screens/panel/uniquePending/CallerWiseDepositPendingPage'),
   '/deposit': () => import('@/screens/panel/DepositPage'),
+  '/deposit/app-notifications': () => import('@/screens/panel/AppNotificationsPage'),
+  '/deposit/deposit-withdrawal-links': () =>
+    import('@/screens/panel/DepositWithdrawalLinksPage'),
   '/state-wise-deposit': () => import('@/screens/panel/StateWiseDepositPage'),
   '/withdrawal': () => import('@/screens/panel/WithdrawalPage'),
+  '/withdrawal-consent': () => import('@/screens/panel/WithdrawalConsentPage'),
   '/active-user-withdrawal': () => import('@/screens/panel/ActiveUserWithdrawalPage'),
   '/withdrawal-fund': () => import('@/screens/panel/withdrawalFund'),
   '/withdraw-user-data': () => import('@/screens/panel/withdrawalFund'),

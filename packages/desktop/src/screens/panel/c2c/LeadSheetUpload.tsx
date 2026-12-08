@@ -23,6 +23,8 @@ import { toast } from 'react-toastify';
 import * as XLSX from 'xlsx';
 import { type C2cCampaignLeadInput } from '@astro/shared';
 import { secureApi } from '@/api/secureClient';
+import { hasPermission, Permissions } from '@/auth/permissions';
+import { maskMobile } from '@/screens/panel/shared';
 import { orangeBtnSx, fieldSx } from '@/screens/panel/transactions/shared';
 
 type Props = {
@@ -112,6 +114,7 @@ const readFile = (file: File) =>
   });
 
 export function LeadSheetUpload({ campaignId, onUploaded }: Props) {
+  const canShowMobile = hasPermission(Permissions.show_mobile);
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState('');
@@ -582,7 +585,7 @@ export function LeadSheetUpload({ campaignId, onUploaded }: Props) {
                     <tbody>
                       {preview.map((row, index) => (
                         <tr key={`${row.mobile}-${index}`}>
-                          <td>{row.mobile}</td>
+                          <td>{maskMobile(row.mobile, canShowMobile)}</td>
                           <td>{row.name || '—'}</td>
                           <td>{row.source || '—'}</td>
                         </tr>

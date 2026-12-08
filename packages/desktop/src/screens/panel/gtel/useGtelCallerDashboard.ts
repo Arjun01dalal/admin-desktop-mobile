@@ -11,7 +11,7 @@ import { useSecureQuery } from '@/screens/panel/dashboards/useSecureQuery';
 
 import { useGtelAuth } from './useGtelAuth';
 
-type Filters = { from: string; to: string; empCode: string };
+type Filters = { from: string; to: string; empCode: string; isBot: boolean };
 
 export function useGtelCallerDashboard(filters: Filters): {
   cards: GtelCallerDashCard[];
@@ -32,13 +32,15 @@ export function useGtelCallerDashboard(filters: Filters): {
   } = useGtelAuth();
 
   const dashPayload = useMemo(() => {
-    const payload: Record<string, unknown> = {};
+    const payload: Record<string, unknown> = {
+      isBot: filters.isBot === true,
+    };
     if (filters.from.trim()) payload.from = filters.from.trim();
     if (filters.to.trim()) payload.to = filters.to.trim();
     const code = lockEmpCode ? loginEmpCode : filters.empCode.trim();
     if (code) payload.empCode = code;
     return payload;
-  }, [filters.empCode, filters.from, filters.to, lockEmpCode, loginEmpCode]);
+  }, [filters.empCode, filters.from, filters.isBot, filters.to, lockEmpCode, loginEmpCode]);
 
   const dashQuery = useSecureQuery<unknown>('gtel.callerDashboard', dashPayload, {
     cacheTtlMs: 0,

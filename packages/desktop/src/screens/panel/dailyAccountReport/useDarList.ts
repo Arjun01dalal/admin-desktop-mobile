@@ -93,6 +93,7 @@ export function useDarList<T extends { _id: string }>({
 
   return {
     rows,
+    setRows,
     total,
     page,
     setPage,

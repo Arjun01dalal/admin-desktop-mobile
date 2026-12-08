@@ -30,19 +30,21 @@ import TuneIcon from '@mui/icons-material/Tune';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import { toast } from 'react-toastify';
 import {
-  automationBotCallsTotals,
+  automationBotCallsTotalsFromBots,
   displayedActiveBotUsersCount,
   flattenActiveBotUsersPayload,
   formatAutomationBotLabel,
   parseAutomationBotCallsSummary,
   toDdMmYyyy,
   visibleActiveBotSummary,
+  visibleAutomationBotCalls,
   type ActiveBotSummaryItem,
   type ActiveBotUserRow,
+  type AutomationBotCallItem,
   type AutomationBotCallsSummary,
 } from '@astro/shared';
 import { secureApi } from '@/api/secureClient';
-import { hasPermission, Permissions } from '@/auth/permissions';
+import { getAutomationCallRecordAccess, hasPermission, Permissions } from '@/auth/permissions';
 import { CommonTable, type CommonTableColumn } from '@/components/CommonTable';
 import { TablePanel } from '@/components/TablePanel';
 import { todayIST, getStoredUser } from '@/utils/dates';
@@ -130,6 +132,8 @@ export function CallerResponsibilityPage() {
   const showOfficeSummary = showTotalDeposit && showLocation;
   const showAssignedCallerTotal = isCallerHead && !showOfficeSummary;
   const canShowBotAutomaticData = hasPermission(Permissions.show_bot_automatic_data, user);
+  const automationCallAccess = useMemo(() => getAutomationCallRecordAccess(user), [user]);
+  const canShowAutomationCallsSummary = automationCallAccess.any;
   const officeLocations = officeLocationsForRole(roleId);
 
   // Always open on today's IST date (Laxmi default); still persist when user changes filters.
@@ -184,20 +188,20 @@ export function CallerResponsibilityPage() {
         loginName: user?.name,
       });
 
-      const botTasks = canShowBotAutomaticData
-        ? ([
-            secureApi('caller.activeUsersFromCallsByAutomationBot', { startDate, endDate }),
-            secureApi('caller.automationBotCallsSummary', {
-              startDate: toDdMmYyyy(startDate),
-              endDate: toDdMmYyyy(endDate),
-            }),
-          ] as const)
-        : null;
+      const fetchActiveBots = canShowBotAutomaticData;
+      const fetchCallsSummary = canShowBotAutomaticData || canShowAutomationCallsSummary;
 
       const [depRes, botRes, summaryRes] = await Promise.all([
         secureApi<CallerRow>('caller.depositByEmpcodeOffice', body),
-        botTasks ? botTasks[0] : Promise.resolve(null),
-        botTasks ? botTasks[1] : Promise.resolve(null),
+        fetchActiveBots
+          ? secureApi('caller.activeUsersFromCallsByAutomationBot', { startDate, endDate })
+          : Promise.resolve(null),
+        fetchCallsSummary
+          ? secureApi('caller.automationBotCallsSummary', {
+              startDate: toDdMmYyyy(startDate),
+              endDate: toDdMmYyyy(endDate),
+            })
+          : Promise.resolve(null),
       ]);
       if (gen !== loadGenRef.current) return;
 
@@ -241,7 +245,7 @@ export function CallerResponsibilityPage() {
 
       if (summaryRes?.ok) {
         setAutomationBotCallsSummary(parseAutomationBotCallsSummary(summaryRes.data));
-      } else if (canShowBotAutomaticData) {
+      } else if (fetchCallsSummary) {
         setAutomationBotCallsSummary(null);
       }
     } finally {
@@ -261,6 +265,7 @@ export function CallerResponsibilityPage() {
     showTotalDeposit,
     user,
     canShowBotAutomaticData,
+    canShowAutomationCallsSummary,
   ]);
 
   useEffect(() => {
@@ -275,9 +280,13 @@ export function CallerResponsibilityPage() {
     () => (isCaller ? [] : visibleActiveBotSummary(botSummary)),
     [isCaller, botSummary],
   );
+  const visibleAutomationBots = useMemo(
+    () => visibleAutomationBotCalls(automationBotCallsSummary?.bots, automationCallAccess),
+    [automationBotCallsSummary, automationCallAccess],
+  );
   const callsTotals = useMemo(
-    () => automationBotCallsTotals(automationBotCallsSummary),
-    [automationBotCallsSummary],
+    () => automationBotCallsTotalsFromBots(visibleAutomationBots),
+    [visibleAutomationBots],
   );
 
   const openBotUsers = useCallback(() => {
@@ -292,6 +301,23 @@ export function CallerResponsibilityPage() {
       },
     });
   }, [isCaller, displayedBotCount, navigate, botUsers, botCount, botSummary, startDate, endDate]);
+
+  const openAutomationBotCalls = useCallback(
+    (item: AutomationBotCallItem) => {
+      const reason = String(item.bot || '')
+        .toLowerCase()
+        .replace(/\s+/g, '_');
+      navigate('/caller-responsibility/automation-bot-calls', {
+        state: {
+          reason,
+          label: formatAutomationBotLabel(item.bot),
+          startDate,
+          endDate,
+        },
+      });
+    },
+    [navigate, startDate, endDate],
+  );
 
   const summaryRow = useMemo(() => {
     const summary = (payload.summary || {}) as CallerRow;
@@ -843,143 +869,165 @@ export function CallerResponsibilityPage() {
         </Collapse>
       </Box>
 
-      {canShowBotAutomaticData ? (
+      {canShowBotAutomaticData || canShowAutomationCallsSummary ? (
         <Stack spacing={1.25} mb={2.5}>
-          <Box
-            onClick={openBotUsers}
-            sx={{
-              cursor: !isCaller && displayedBotCount > 0 ? 'pointer' : 'default',
-              width: 'fit-content',
-              maxWidth: '100%',
-            }}
-          >
-            <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>
-              Active Customer (By Bots): {displayedBotCount}
-            </Typography>
-            <Box sx={{ overflowX: 'auto', pb: 0.5 }}>
-              <Stack direction="row" spacing={0.75} sx={{ width: 'max-content' }}>
-                {visibleBotSummary.map((b) => (
-                  <Chip
-                    key={b.bot}
-                    size="small"
-                    label={`${formatAutomationBotLabel(b.bot)}: ${b.count}`}
-                    sx={botChipSx}
-                  />
-                ))}
-              </Stack>
-            </Box>
-          </Box>
-
-          <Box
-            sx={{
-              p: 1.5,
-              borderRadius: 2,
-              border: '1px solid',
-              borderColor: 'divider',
-              bgcolor: 'rgba(255,255,255,0.03)',
-            }}
-          >
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.25 }}>
-              <SmartToyOutlinedIcon sx={{ fontSize: 20, color: '#ff9f0a' }} />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle2" fontWeight={800}>
-                  Automation Bot Calls Summary
-                </Typography>
-                <Stack direction="row" alignItems="center" spacing={0.75} flexWrap="wrap" useFlexGap>
-                  <Typography variant="caption" color="text.secondary">
-                    {automationBotCallsSummary?.startDate
-                      ? `${automationBotCallsSummary.startDate} – ${automationBotCallsSummary.endDate}`
-                      : `${startDate} – ${endDate}`}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    ·
-                  </Typography>
-                  <CheckCircleOutlineIcon sx={{ fontSize: 14, color: '#4ade80' }} />
-                  <Typography variant="caption" sx={{ color: '#4ade80' }} fontWeight={700}>
-                    Successful {callsTotals.successful}
-                  </Typography>
-                  <HighlightOffIcon sx={{ fontSize: 14, color: '#f87171' }} />
-                  <Typography variant="caption" sx={{ color: '#f87171' }} fontWeight={700}>
-                    Unsuccessful {callsTotals.unsuccessful}
-                  </Typography>
-                  <PhoneInTalkOutlinedIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
-                  <Typography variant="caption" color="text.secondary" fontWeight={700}>
-                    Total {callsTotals.total}
-                  </Typography>
+          {canShowBotAutomaticData ? (
+            <Box
+              onClick={openBotUsers}
+              sx={{
+                cursor: !isCaller && displayedBotCount > 0 ? 'pointer' : 'default',
+                width: 'fit-content',
+                maxWidth: '100%',
+              }}
+            >
+              <Typography variant="body2" fontWeight={700} sx={{ mb: 0.75 }}>
+                Active Customer (By Bots): {displayedBotCount}
+              </Typography>
+              <Box sx={{ overflowX: 'auto', pb: 0.5 }}>
+                <Stack direction="row" spacing={0.75} sx={{ width: 'max-content' }}>
+                  {visibleBotSummary.map((b) => (
+                    <Chip
+                      key={b.bot}
+                      size="small"
+                      label={`${formatAutomationBotLabel(b.bot)}: ${b.count}`}
+                      sx={botChipSx}
+                    />
+                  ))}
                 </Stack>
               </Box>
-            </Stack>
-            {(automationBotCallsSummary?.bots || []).length ? (
-              <Box
-                sx={{
-                  display: 'grid',
-                  gap: 1.25,
-                  // Fluid grid: 2+ cards per row as width allows (not stuck at 1 column).
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))',
-                }}
-              >
-                {(automationBotCallsSummary?.bots || []).map((item) => {
-                  const visual = botSummaryVisual(item.bot);
-                  return (
-                    <Box
-                      key={item.bot}
-                      sx={{
-                        p: 1.25,
-                        borderRadius: 1.5,
-                        border: '1px solid',
-                        borderColor: 'divider',
-                        bgcolor: 'background.paper',
-                      }}
-                    >
-                      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.75 }}>
-                        <Box
-                          sx={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 1,
-                            display: 'grid',
-                            placeItems: 'center',
-                            bgcolor: `${visual.accent}22`,
-                            color: visual.accent,
-                          }}
-                        >
-                          {visual.icon}
-                        </Box>
-                        <Typography variant="body2" fontWeight={800} noWrap>
-                          {formatAutomationBotLabel(item.bot)}
-                        </Typography>
-                      </Stack>
-                      <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.25 }}>
-                        <CheckCircleOutlineIcon sx={{ fontSize: 15, color: '#4ade80' }} />
-                        <Typography variant="caption" sx={{ color: '#4ade80' }}>
-                          Successful: {item.successful}
-                        </Typography>
-                      </Stack>
-                      <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.25 }}>
-                        <HighlightOffIcon sx={{ fontSize: 15, color: '#f87171' }} />
-                        <Typography variant="caption" sx={{ color: '#f87171' }}>
-                          Unsuccessful: {item.unsuccessful}
-                        </Typography>
-                      </Stack>
-                      <Stack direction="row" alignItems="center" spacing={0.75}>
-                        <PhoneInTalkOutlinedIcon sx={{ fontSize: 15 }} />
-                        <Typography variant="caption" fontWeight={700}>
-                          Total: {item.total}
-                        </Typography>
-                      </Stack>
-                    </Box>
-                  );
-                })}
-              </Box>
-            ) : (
-              <Stack direction="row" alignItems="center" spacing={0.75}>
-                <SmartToyOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                <Typography variant="caption" color="text.secondary">
-                  No automation bot call records
-                </Typography>
+            </Box>
+          ) : null}
+
+          {canShowAutomationCallsSummary ? (
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: 2,
+                border: '1px solid',
+                borderColor: 'divider',
+                bgcolor: 'rgba(255,255,255,0.03)',
+              }}
+            >
+              <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.25 }}>
+                <SmartToyOutlinedIcon sx={{ fontSize: 20, color: '#ff9f0a' }} />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="subtitle2" fontWeight={800}>
+                    Automation Bot Calls Summary
+                  </Typography>
+                  <Stack direction="row" alignItems="center" spacing={0.75} flexWrap="wrap" useFlexGap>
+                    <Typography variant="caption" color="text.secondary">
+                      {automationBotCallsSummary?.startDate
+                        ? `${automationBotCallsSummary.startDate} – ${automationBotCallsSummary.endDate}`
+                        : `${startDate} – ${endDate}`}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      ·
+                    </Typography>
+                    <CheckCircleOutlineIcon sx={{ fontSize: 14, color: '#4ade80' }} />
+                    <Typography variant="caption" sx={{ color: '#4ade80' }} fontWeight={700}>
+                      Successful {callsTotals.successful}
+                    </Typography>
+                    <HighlightOffIcon sx={{ fontSize: 14, color: '#f87171' }} />
+                    <Typography variant="caption" sx={{ color: '#f87171' }} fontWeight={700}>
+                      Unsuccessful {callsTotals.unsuccessful}
+                    </Typography>
+                    <PhoneInTalkOutlinedIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                    <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                      Total {callsTotals.total}
+                    </Typography>
+                  </Stack>
+                </Box>
               </Stack>
-            )}
-          </Box>
+              {visibleAutomationBots.length ? (
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 1.25,
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))',
+                  }}
+                >
+                  {visibleAutomationBots.map((item) => {
+                    const visual = botSummaryVisual(item.bot);
+                    return (
+                      <Box
+                        key={item.bot}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openAutomationBotCalls(item)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            openAutomationBotCalls(item);
+                          }
+                        }}
+                        sx={{
+                          p: 1.25,
+                          borderRadius: 1.5,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          bgcolor: 'background.paper',
+                          cursor: 'pointer',
+                          transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                          '&:hover': {
+                            borderColor: visual.accent,
+                            bgcolor: `${visual.accent}14`,
+                          },
+                          '&:focus-visible': {
+                            outline: `2px solid ${visual.accent}`,
+                            outlineOffset: 2,
+                          },
+                        }}
+                      >
+                        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.75 }}>
+                          <Box
+                            sx={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: 1,
+                              display: 'grid',
+                              placeItems: 'center',
+                              bgcolor: `${visual.accent}22`,
+                              color: visual.accent,
+                            }}
+                          >
+                            {visual.icon}
+                          </Box>
+                          <Typography variant="body2" fontWeight={800} noWrap>
+                            {formatAutomationBotLabel(item.bot)}
+                          </Typography>
+                        </Stack>
+                        <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.25 }}>
+                          <CheckCircleOutlineIcon sx={{ fontSize: 15, color: '#4ade80' }} />
+                          <Typography variant="caption" sx={{ color: '#4ade80' }}>
+                            Successful: {item.successful}
+                          </Typography>
+                        </Stack>
+                        <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.25 }}>
+                          <HighlightOffIcon sx={{ fontSize: 15, color: '#f87171' }} />
+                          <Typography variant="caption" sx={{ color: '#f87171' }}>
+                            Unsuccessful: {item.unsuccessful}
+                          </Typography>
+                        </Stack>
+                        <Stack direction="row" alignItems="center" spacing={0.75}>
+                          <PhoneInTalkOutlinedIcon sx={{ fontSize: 15 }} />
+                          <Typography variant="caption" fontWeight={700}>
+                            Total: {item.total}
+                          </Typography>
+                        </Stack>
+                      </Box>
+                    );
+                  })}
+                </Box>
+              ) : (
+                <Stack direction="row" alignItems="center" spacing={0.75}>
+                  <SmartToyOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+                  <Typography variant="caption" color="text.secondary">
+                    No automation bot call records
+                  </Typography>
+                </Stack>
+              )}
+            </Box>
+          ) : null}
         </Stack>
       ) : null}
 

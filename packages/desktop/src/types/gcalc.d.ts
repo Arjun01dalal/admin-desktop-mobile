@@ -154,7 +154,7 @@ export type GCalcApi = {
   getIpLocation: () => Promise<IpLocationResult>;
   openLocationSettings: () => Promise<{ ok: boolean }>;
   copyText: (text: string) => Promise<{ ok: boolean }>;
-  /** Save a generated sheet (base64 xlsx) via the OS Save dialog. */
+  /** Save base64 bytes via the OS Save dialog (xlsx, mp3, etc. — ext from filename). */
   saveDownload?: (
     filename: string,
     base64: string,

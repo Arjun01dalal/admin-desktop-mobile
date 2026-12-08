@@ -13,6 +13,14 @@ import {
   Typography,
 } from '@mui/material';
 import { toast } from 'react-toastify';
+import {
+  formatWithdrawalFundUploadAt,
+  matchReasonLabel,
+  matchReasonOf,
+  matchStatusOf,
+  matchToneOf,
+  type WithdrawalFundBankSheet,
+} from '@astro/shared/withdrawalFund';
 import { CommonTable, type CommonTableColumn } from '@/components/CommonTable';
 import { TablePanel } from '@/components/TablePanel';
 import { hasPermission } from '@/auth/permissions';
@@ -38,6 +46,7 @@ type LocationState = {
   type?: string;
   key?: string;
   record?: Record<string, unknown>;
+  bankSheet?: WithdrawalFundBankSheet | null;
 };
 
 type ActionInfo = {
@@ -46,10 +55,23 @@ type ActionInfo = {
   date?: string;
 };
 
+type LockByInfo = {
+  name?: string;
+  status?: string;
+  date?: string;
+};
+
 function actionOf(row: WithdrawalDoc): ActionInfo | null {
   const a = row.action;
   if (!a || typeof a !== 'object') return null;
   return a as ActionInfo;
+}
+
+function lockByOf(row: WithdrawalDoc): LockByInfo | null {
+  const lockBy = row.lockBy;
+  if (!lockBy) return null;
+  if (typeof lockBy === 'string') return { name: lockBy };
+  return lockBy as LockByInfo;
 }
 
 function istDateTime(utcDate?: string): string {
@@ -66,7 +88,14 @@ function istDateTime(utcDate?: string): string {
   });
 }
 
-/** Agent / MID withdrawal list (old WithdrawUserData columns). */
+const matchRowSx = (row: WithdrawalDoc) => {
+  const tone = matchToneOf(row);
+  if (tone === 'matched') return { bgcolor: 'rgba(76,175,80,0.12)' };
+  if (tone === 'unmatched') return { bgcolor: 'rgba(244,67,54,0.12)' };
+  return undefined;
+};
+
+/** Agent / MID withdrawal list (admin WithdrawUserData match + lockBy parity). */
 export function WithdrawUserDataPage() {
   const location = useLocation();
   const state = useMemo(() => (location.state || {}) as LocationState, [location.state]);
@@ -102,6 +131,12 @@ export function WithdrawUserDataPage() {
 
   const totalAmt = state.totalAmount ?? state.totalApprovedAmount ?? 0;
   const providerLabel = state.mid || state.providerName || state.name || display(state.record?.mid);
+  const bankSheet = state.bankSheet;
+  const latestSheetUploadAt = formatWithdrawalFundUploadAt(bankSheet?.latestUploadAt);
+  const bankMatchSummary =
+    bankSheet && (bankSheet.matched != null || bankSheet.unmatched != null)
+      ? `Matched: ${bankSheet.matched ?? 0} · Unmatched: ${bankSheet.unmatched ?? 0}`
+      : '';
 
   const columns = useMemo<CommonTableColumn<WithdrawalDoc>[]>(
     () => [
@@ -170,6 +205,34 @@ export function WithdrawUserDataPage() {
         render: (r) => display(r.dp_id),
       },
       {
+        id: 'matchedReportId',
+        label: 'Matched Report Id',
+        width: 130,
+        render: (r) => display(r.matchedReportId),
+      },
+      {
+        id: 'matchStatus',
+        label: 'Match Status',
+        width: 100,
+        render: (r) => display(matchStatusOf(r) || '—'),
+      },
+      {
+        id: 'matchReason',
+        label: 'Reason',
+        width: 180,
+        render: (r) => {
+          const status = matchStatusOf(r);
+          if (status !== 'unmatched') return '—';
+          const label = matchReasonLabel(r);
+          const raw = matchReasonOf(r);
+          return (
+            <Typography variant="body2" sx={{ fontSize: 11 }} title={raw || undefined}>
+              {label || '—'}
+            </Typography>
+          );
+        },
+      },
+      {
         id: 'action',
         label: 'Action',
         width: 130,
@@ -187,6 +250,32 @@ export function WithdrawUserDataPage() {
               {a.date ? (
                 <Typography variant="caption" color="text.secondary">
                   {istDateTime(a.date)}
+                </Typography>
+              ) : null}
+            </Stack>
+          );
+        },
+      },
+      {
+        id: 'lockBy',
+        label: 'Lock By',
+        width: 120,
+        render: (r) => {
+          const lock = lockByOf(r);
+          if (!lock) return '—';
+          return (
+            <Stack spacing={0.25}>
+              <Typography variant="body2" sx={{ fontSize: 11 }}>
+                {display(lock.name)}
+              </Typography>
+              {lock.status ? (
+                <Typography variant="body2" sx={{ fontSize: 11 }}>
+                  {display(lock.status)}
+                </Typography>
+              ) : null}
+              {lock.date ? (
+                <Typography variant="caption" color="text.secondary">
+                  {istDateTime(lock.date)}
                 </Typography>
               ) : null}
             </Stack>
@@ -280,6 +369,15 @@ export function WithdrawUserDataPage() {
             <Chip label={`Records: ${rows.length}`} sx={chipSx} />
           )}
           <Chip label={`Provider Name: ${providerLabel}`} sx={chipSx} />
+          {bankMatchSummary ? (
+            <Chip
+              label={bankMatchSummary}
+              sx={{ ...chipSx, bgcolor: 'rgba(76,175,80,0.18)', color: '#81c784' }}
+            />
+          ) : null}
+          {latestSheetUploadAt ? (
+            <Chip label={`Last sheet: ${latestSheetUploadAt}`} sx={chipSx} />
+          ) : null}
         </Stack>
       </Box>
 
@@ -288,11 +386,12 @@ export function WithdrawUserDataPage() {
           columns={columns}
           rows={rows}
           getRowKey={(row, index) => String(row._id || row.transactionId || index)}
+          getRowSx={matchRowSx}
           loading={false}
           emptyMessage="No withdrawals found"
           stickyHeader
           dense
-          minWidth={2200}
+          minWidth={2600}
           maxHeight="100%"
         />
       </TablePanel>
@@ -327,7 +426,6 @@ export function WithdrawUserDataPage() {
             variant="contained"
             disabled={!comment.trim()}
             onClick={() => {
-              // Old panel: TODO API — keep local UX for now
               if (commentRow) {
                 commentRow.comment = comment.trim();
               }

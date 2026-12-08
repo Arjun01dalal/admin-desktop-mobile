@@ -47,7 +47,12 @@ export function CallingBtn({
   const [busy, setBusy] = useState(false);
 
   const mobile = String(item.mobile || item.userMobile || '');
-  const userId = String(item._id || item.userId || '');
+  const userId = String(item._id || item.userId || item.Dp_ID || '');
+  const userName = String(item.name || item.userName || item.username || '').trim();
+  const appName = String(item.clientName || item.appName || item.app_name || '').trim();
+  const lastActivity = String(
+    item.activeUser || item.lastActivity || item.last_activity || '',
+  ).trim();
   const phone = sanitizeGtelPhone(mobile);
   const calling = isCalling(mobile);
 

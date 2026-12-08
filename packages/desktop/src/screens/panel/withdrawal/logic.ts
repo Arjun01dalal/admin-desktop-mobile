@@ -52,15 +52,19 @@ export {
   showWithdrawalMidReport,
 } from '@astro/shared/depositWithdrawalReport';
 
+/**
+ * Admin Withdrawal: first "Check By" removed — Cross Check alone gates lock/approve.
+ * Kept name for call-site compatibility.
+ */
 export function bothChecksOk(row: WithdrawalRow): boolean {
-  return Boolean(row.checkBy?.status && row.crossCheckBy?.status);
+  return Boolean(row.crossCheckBy?.status);
 }
 
 export function isTerminal(row: WithdrawalRow): boolean {
   return TERMINAL_STATUSES.has(row.status || '');
 }
 
-/** Lock only after both checks OK (old Withdrawal). */
+/** Lock only after Cross Check OK (admin parity). */
 export function canLockRow(row: WithdrawalRow): boolean {
   if (isTerminal(row)) return false;
   if (row.status === 'IN PROGRESS') return false;
@@ -71,7 +75,7 @@ export function canUnlockRow(row: WithdrawalRow): boolean {
   return row.status === 'IN PROGRESS' || row.status === 'Lock';
 }
 
-/** Approve / Manual / QR when IN PROGRESS or Lock + both checks. */
+/** Approve / Manual / QR when IN PROGRESS or Lock + Cross Check OK. */
 export function canShowApproveAction(row: WithdrawalRow): boolean {
   if (isTerminal(row)) return false;
   if (row.status === 'IN PROGRESS') return true;
@@ -86,7 +90,7 @@ export function canRejectRow(row: WithdrawalRow): boolean {
     return false;
   }
   if (row.status === 'on hold') return true;
-  return bothChecksOk(row) || Boolean(row.checkBy?.status) || Boolean(row.crossCheckBy?.status);
+  return bothChecksOk(row) || Boolean(row.crossCheckBy?.status) || Boolean(row.checkBy?.status);
 }
 
 export function pendingAgeColor(createdOn?: string): string | undefined {

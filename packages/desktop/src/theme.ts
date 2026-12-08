@@ -1,4 +1,17 @@
 import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles';
+import {
+  APP_BODY_FONT_SIZE_PX,
+  APP_FONT_FAMILY,
+  APP_FONT_SIZE_PX,
+} from '@/theme/typography';
+
+export {
+  APP_BODY_FONT_SIZE_PX,
+  APP_FONT_FAMILY,
+  APP_FONT_SIZE_PX,
+  APP_MONO_FAMILY,
+  applyAppTypographyVars,
+} from '@/theme/typography';
 
 /** White calendar glyph for dark date fields (native indicator stays clickable). */
 const WHITE_CALENDAR_ICON =
@@ -12,8 +25,9 @@ export type AppPaletteMode = 'light' | 'dark';
 
 const shared: ThemeOptions = {
   typography: {
-    // Fixed stack — never use system-ui so OS font settings do not change the panel.
-    fontFamily: '"SF Pro Display", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif',
+    fontFamily: APP_FONT_FAMILY,
+    htmlFontSize: APP_FONT_SIZE_PX,
+    fontSize: APP_BODY_FONT_SIZE_PX,
     h5: {
       fontSize: '1.125rem',
     },
@@ -28,16 +42,14 @@ const shared: ThemeOptions = {
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        // Vars are set in JS (`applyAppTypographyVars`); baseline only wires inheritance.
         html: {
-          fontSize: '16px',
-          WebkitTextSizeAdjust: '100%',
-          textSizeAdjust: '100%',
+          fontSize: `${APP_FONT_SIZE_PX}px`,
         },
         'html, body, #root': {
-          fontFamily:
-            '"SF Pro Display", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif',
+          fontFamily: APP_FONT_FAMILY,
         },
-        'button, input, select, textarea': {
+        'button, input, select, textarea, optgroup, label': {
           fontFamily: 'inherit',
         },
         "input[type='date']::-webkit-calendar-picker-indicator, input[type='time']::-webkit-calendar-picker-indicator, input[type='datetime-local']::-webkit-calendar-picker-indicator":

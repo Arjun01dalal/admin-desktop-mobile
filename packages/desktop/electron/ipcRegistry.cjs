@@ -254,14 +254,15 @@ function registerIpc() {
     return { ok: true };
   });
 
-  // Sheet downloads after OTP are async — Chromium blocks <a download> without a
-  // user gesture. Write the file from main into the OS Downloads folder instead.
+  // Async downloads (sheets / recordings) — Chromium blocks <a download> without a
+  // user gesture. Write the file from main via the OS Save dialog instead.
   ipcMain.handle('file:save-download', async (event, args = {}) => {
     const senderPanel = getPanelSender(event);
     if (!senderPanel) return rejectUnauthorized();
     const senderWin = senderPanel.win;
-    const rawName = path.basename(String(args.filename || 'download.xlsx'));
-    const safeName = rawName.replace(/[^\w.\- ()]+/g, '_').slice(0, 180) || 'download.xlsx';
+    const rawName = path.basename(String(args.filename || 'download.bin'));
+    const safeName = rawName.replace(/[^\w.\- ()]+/g, '_').slice(0, 180) || 'download.bin';
+    const ext = path.extname(safeName).replace(/^\./, '').toLowerCase();
     const b64 = String(args.base64 || '');
     if (!b64) return { ok: false, message: 'Invalid file data' };
     let buf;
@@ -273,13 +274,24 @@ function registerIpc() {
     if (!buf.length) return { ok: false, message: 'Empty file' };
     if (buf.length > 80 * 1024 * 1024) return { ok: false, message: 'File too large' };
 
+    // Match filters to the requested filename — a fixed xlsx filter forced .xlsx
+    // onto audio recordings (Automation Bot Calls) on macOS Save dialogs.
+    const filters = [];
+    if (ext === 'xlsx' || ext === 'xls') {
+      filters.push({ name: 'Excel workbook', extensions: [ext] });
+    } else if (ext === 'csv') {
+      filters.push({ name: 'CSV', extensions: ['csv'] });
+    } else if (ext === 'mp3' || ext === 'wav' || ext === 'mpeg' || ext === 'm4a' || ext === 'ogg') {
+      filters.push({ name: 'Audio', extensions: [ext] });
+    } else if (ext) {
+      filters.push({ name: ext.toUpperCase(), extensions: [ext] });
+    }
+    filters.push({ name: 'All files', extensions: ['*'] });
+
     const picked = await dialog.showSaveDialog(senderWin, {
-      title: 'Save sheet',
+      title: 'Save file',
       defaultPath: path.join(app.getPath('downloads'), safeName),
-      filters: [
-        { name: 'Excel workbook', extensions: ['xlsx'] },
-        { name: 'All files', extensions: ['*'] },
-      ],
+      filters,
     });
     if (picked.canceled || !picked.filePath) {
       return { ok: false, canceled: true, message: 'Save cancelled' };

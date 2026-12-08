@@ -262,8 +262,8 @@ function showSiteView(rec, opts = {}) {
         preload: path.join(__dirname, 'sitePreload.cjs'),
         contextIsolation: true,
         nodeIntegration: false,
-        // Preload must reliably access ipcRenderer for panel gate.
-        sandbox: false,
+        // Sandboxed preload can still require('electron') for ipcRenderer.
+        sandbox: true,
         webSecurity: true,
         devTools: ctx.allowDevTools(),
       },

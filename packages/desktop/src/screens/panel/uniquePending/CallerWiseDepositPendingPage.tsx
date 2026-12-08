@@ -352,7 +352,7 @@ export function CallerWiseDepositPendingPage() {
                   {[
                     '#',
                     'User',
-                    ...(canShowMobile ? ['Mobile'] : []),
+                    'Mobile',
                     'Amount',
                     'State / City',
                     'Order Id',
@@ -370,7 +370,7 @@ export function CallerWiseDepositPendingPage() {
               <TableBody>
                 {filteredPending.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={canShowMobile ? 10 : 9} align="center" sx={{ py: 3 }}>
+                    <TableCell colSpan={10} align="center" sx={{ py: 3 }}>
                       No pending records
                     </TableCell>
                   </TableRow>
@@ -402,11 +402,13 @@ export function CallerWiseDepositPendingPage() {
                           maxWidth={140}
                           sx={{ fontWeight: 600 }}
                         />
-                        {canShowMobile ? (
-                          <TableCell sx={{ ...cellSx, fontVariantNumeric: 'tabular-nums' }}>
-                            {display(item.userMobile || item.mobile)}
-                          </TableCell>
-                        ) : null}
+                        <TableCell sx={{ ...cellSx, fontVariantNumeric: 'tabular-nums' }}>
+                          {canShowMobile
+                            ? display(item.userMobile || item.mobile)
+                            : item.userMobile || item.mobile
+                              ? '**********'
+                              : '—'}
+                        </TableCell>
                         <TableCell sx={{ ...cellSx, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                           ₹{formatAmount(item.amount)}
                         </TableCell>

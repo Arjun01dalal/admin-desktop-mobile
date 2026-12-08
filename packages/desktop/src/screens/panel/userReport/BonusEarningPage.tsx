@@ -85,7 +85,7 @@ function money(v: unknown): string {
 function bonusFields(r: BonusRow, canShowMobile: boolean): FieldChip[] {
   const mobile = (v?: string) => {
     if (!v) return '-';
-    return canShowMobile ? v : `****** ${String(v).slice(-4)}`;
+    return canShowMobile ? v : '**********';
   };
   const pct = (v?: number) => (v != null ? `${v}%` : '-');
   return [
@@ -241,11 +241,7 @@ export function BonusEarningPage() {
       rows.map((r, i) => {
         const name = r.name || `Entry #${i + 1}`;
         const initial = name.trim().charAt(0).toUpperCase() || '?';
-        const mobile = r.mobile
-          ? canShowMobile
-            ? r.mobile
-            : `****** ${String(r.mobile).slice(-4)}`
-          : '';
+        const mobile = r.mobile ? (canShowMobile ? r.mobile : '**********') : '';
         const amount = money(r.amount);
         const bonusType = r.bonusBy?.type || r.type || '';
         const created = stamp(r.createdOn);

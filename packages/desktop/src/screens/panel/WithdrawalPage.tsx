@@ -84,6 +84,7 @@ export function WithdrawalPage() {
 
   const canDownload = hasPermission('Download_Withdrawal') || hasPermission('show_download_botton');
   const showAllInProgress = hasPermission('show_all_withdrawal');
+  const canShowMobile = hasPermission(Permissions.show_mobile);
   const canSeeBifurcation =
     hasPermission(Permissions.see_withdrawal_bifurcation) || isFullAccessNavRole();
   const location = useLocation();
@@ -363,21 +364,21 @@ export function WithdrawalPage() {
       'Acc No': row.accountNo || '',
       Amount: row.amount ?? '',
       IFSC: row.ifscCode || '',
-      'Phone No': row.userMobile || row.mobile || '',
+      'Phone No': canShowMobile ? row.userMobile || row.mobile || '' : '**********',
       Remarks: 'payment',
     }));
     return saveWorkbook(data, {
       sheetName: 'Yes Bank',
       filename: `yes_bank_sheet_${Date.now()}.xlsx`,
     });
-  }, [rows]);
+  }, [rows, canShowMobile]);
 
   const downloadPayOk = useCallback(() => {
     const data = rows.map((row) => ({
       'Bank Name (IFSC)': row.ifscCode || '',
       'Bank Account': row.accountNo || '',
       'Amount(INR)': row.amount ?? '',
-      'Phone Number': row.userMobile || row.mobile || '',
+      'Phone Number': canShowMobile ? row.userMobile || row.mobile || '' : '**********',
       AccountName: row.userBankName || '',
       Email: '',
     }));
@@ -385,7 +386,7 @@ export function WithdrawalPage() {
       sheetName: 'Pay OK',
       filename: `pay_ok_sheet_${Date.now()}.xlsx`,
     });
-  }, [rows]);
+  }, [rows, canShowMobile]);
 
   const searchFilter = useCallback(
     (key: keyof ColumnFilters, placeholder: string) => (

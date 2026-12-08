@@ -1,10 +1,11 @@
-import { memo, useState, type FormEvent } from 'react';
+import { memo, useMemo, useState, type FormEvent } from 'react';
 import {
   Box,
   Button,
   Checkbox,
   CircularProgress,
   IconButton,
+  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -28,7 +29,7 @@ import { hasPermission } from '@/auth/permissions';
 import { useGtelClickToCall } from '@/screens/panel/gtel/useGtelClickToCall';
 import { gtelIconBtnSx } from '@/screens/panel/gtel/styles';
 import { copyToClipboard } from '@/utils/clipboard';
-import { formatDisplayDate, formatDisplayTime } from '@/utils/dates';
+import { formatAmount, formatDisplayDate, formatDisplayTime } from '@/utils/dates';
 import { display } from '@/screens/panel/shared';
 
 export type DepositRow = {
@@ -65,7 +66,28 @@ export type DepositRow = {
   checkBy?: { name?: string; city?: string; state?: string; date?: string };
   crossCheckBy?: { name?: string; city?: string; state?: string; date?: string };
   updatedBy?: { name?: string } | string;
+  updatedByName?: string;
+  updatedTime?: string;
+  uniqueKey?: string;
 };
+
+export function depositApproverName(row: DepositRow): string {
+  const named = String(row.updatedByName || '').trim();
+  if (named) return named;
+  if (typeof row.updatedBy === 'object') return String(row.updatedBy?.name || '').trim();
+  return String(row.updatedBy || '').trim();
+}
+
+export function isDepositApprovedStatus(status?: string): boolean {
+  const s = String(status || '').toLowerCase();
+  return s === 'approved' || s === 'success' || s === 'approved-clr';
+}
+
+export function depositApprovedAt(row: DepositRow): string | undefined {
+  if (!isDepositApprovedStatus(row.status)) return undefined;
+  const ts = row.updatedOn || row.updatedTime || row.lastActivity;
+  return ts ? String(ts) : undefined;
+}
 
 const WaIcon = ({ size = 28 }: { size?: number }) => (
   <Box
@@ -157,6 +179,35 @@ function statusVisual(status: string): {
   return { color: '#9e9e9e', Icon: InfoOutlinedIcon, label };
 }
 
+export const StatusBadge = memo(function StatusBadge({ status }: { status?: string }) {
+  const raw = String(status || '').trim();
+  if (!raw) return <>—</>;
+  const { color, label } = statusVisual(raw);
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        px: 0.9,
+        py: '2px',
+        borderRadius: 999,
+        fontSize: 11,
+        fontWeight: 800,
+        lineHeight: 1.3,
+        letterSpacing: 0.01,
+        color,
+        bgcolor: `${color}22`,
+        border: '1px solid',
+        borderColor: `${color}55`,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {label}
+    </Box>
+  );
+});
+
 export { depositRowBg } from './logic';
 
 type MobileCellProps = {
@@ -178,126 +229,122 @@ export const MobileCell = memo(function MobileCell({
   const phone = sanitizeGtelPhone(mobile);
   const calling = isCalling(mobile);
   const pending = String(row.status || '').toLowerCase() === 'pending';
+  const showChat = canWhatsApp && pending;
+  const showCall = canShowC2c && Boolean(phone);
+  const chatIconSize = compact ? 16 : 18;
 
   if (!mobile) return <>—</>;
   if (!canShowMobile) return <>**********</>;
 
-  const iconSize = compact ? 18 : 32;
-  const chat =
-    canWhatsApp && pending ? (
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={compact ? 0.5 : 0.85}
-        sx={{ flexShrink: 0 }}
-      >
-        <Box
-          component="button"
-          type="button"
-          onClick={() => openWhatsApp(row)}
-          aria-label="Open WhatsApp"
-          sx={{
-            border: 0,
-            bgcolor: 'transparent',
-            p: 0,
-            cursor: 'pointer',
-            lineHeight: 0,
-            display: 'inline-flex',
-            '&:hover': { opacity: 0.85 },
-          }}
-        >
-          <WaIcon size={iconSize} />
-        </Box>
-        <Box
-          component="button"
-          type="button"
-          onClick={() => openTelegram(row)}
-          aria-label="Open Telegram"
-          sx={{
-            border: 0,
-            bgcolor: 'transparent',
-            p: 0,
-            cursor: 'pointer',
-            lineHeight: 0,
-            display: 'inline-flex',
-            '&:hover': { opacity: 0.85 },
-          }}
-        >
-          <TgIcon size={iconSize} />
-        </Box>
-      </Stack>
-    ) : null;
-
-  const number = (
+  return (
     <Stack
-      direction="row"
       alignItems="center"
-      justifyContent="space-between"
-      spacing={1.5}
-      sx={{ width: '100%', minWidth: 0 }}
+      justifyContent="center"
+      spacing={compact ? 0.35 : 0.5}
+      sx={{ py: 0, minWidth: 0, width: '100%' }}
     >
-      <Stack direction="row" alignItems="center" spacing={0.25} sx={{ minWidth: 0, flex: 1, pr: 1 }}>
+      <Stack direction="row" alignItems="center" spacing={0.15} sx={{ minWidth: 0 }}>
         <Typography
           sx={{
-            fontSize: compact && pending ? 11.5 : 12,
-            fontWeight: 600,
-            lineHeight: 1.05,
+            fontSize: compact ? 11.5 : 12,
+            fontWeight: 650,
+            lineHeight: 1.1,
             whiteSpace: 'nowrap',
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
           {mobile}
         </Typography>
         <IconButton
           size="small"
+          aria-label="Copy mobile"
           onClick={() => {
             void copyToClipboard(mobile).then((ok) => {
               if (ok) toast.success(`${mobile} Copied`);
             });
           }}
-          sx={{ p: compact ? 0.05 : 0.25 }}
+          sx={{ p: compact ? 0.1 : 0.2 }}
         >
-          <ContentCopyIcon sx={{ fontSize: compact ? 12 : 15 }} />
+          <ContentCopyIcon sx={{ fontSize: compact ? 12 : 14 }} />
         </IconButton>
       </Stack>
-      {canShowC2c && phone ? (
-        <Tooltip title="C2C Call">
-          <span style={{ flexShrink: 0, marginLeft: 'auto' }}>
-            <IconButton
-              size="small"
-              aria-label="C2C Call"
-              disabled={calling}
-              onClick={(e) => {
-                e.stopPropagation();
-                void startC2c(mobile, userId || undefined);
-              }}
-              sx={{
-                ...gtelIconBtnSx,
-                width: compact ? 26 : 28,
-                height: compact ? 26 : 28,
-                p: 0.35,
-              }}
-            >
-              {calling ? (
-                <CircularProgress size={12} color="inherit" />
-              ) : (
-                <PhoneInTalkOutlinedIcon sx={{ fontSize: compact ? 13 : 14 }} />
-              )}
-            </IconButton>
-          </span>
-        </Tooltip>
-      ) : null}
-    </Stack>
-  );
 
-  return (
-    <Stack
-      alignItems="center"
-      justifyContent="center"
-      spacing={compact ? 0.25 : 0.4}
-      sx={{ py: 0, minWidth: 0, width: '100%' }}
-    >
-      {number}
-      {chat}
+      {showCall || showChat ? (
+        <Stack direction="row" alignItems="center" justifyContent="center" spacing={0.45}>
+          {showCall ? (
+            <Tooltip title="C2C Call">
+              <span>
+                <IconButton
+                  size="small"
+                  aria-label="C2C Call"
+                  disabled={calling}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void startC2c({
+                      phoneNumber: mobile,
+                      userId: userId || undefined,
+                      userName: String(row.userName || '').trim() || undefined,
+                      appName: String(row.clientName || '').trim() || undefined,
+                      balance: row.amount,
+                      source: 'Manual',
+                    });
+                  }}
+                  sx={{
+                    ...gtelIconBtnSx,
+                    width: compact ? 24 : 26,
+                    height: compact ? 24 : 26,
+                    p: 0.3,
+                  }}
+                >
+                  {calling ? (
+                    <CircularProgress size={11} color="inherit" />
+                  ) : (
+                    <PhoneInTalkOutlinedIcon sx={{ fontSize: compact ? 13 : 14 }} />
+                  )}
+                </IconButton>
+              </span>
+            </Tooltip>
+          ) : null}
+          {showChat ? (
+            <>
+              <Box
+                component="button"
+                type="button"
+                onClick={() => openWhatsApp(row)}
+                aria-label="Open WhatsApp"
+                sx={{
+                  border: 0,
+                  bgcolor: 'transparent',
+                  p: 0,
+                  cursor: 'pointer',
+                  lineHeight: 0,
+                  display: 'inline-flex',
+                  '&:hover': { opacity: 0.85 },
+                }}
+              >
+                <WaIcon size={chatIconSize} />
+              </Box>
+              <Box
+                component="button"
+                type="button"
+                onClick={() => openTelegram(row)}
+                aria-label="Open Telegram"
+                sx={{
+                  border: 0,
+                  bgcolor: 'transparent',
+                  p: 0,
+                  cursor: 'pointer',
+                  lineHeight: 0,
+                  display: 'inline-flex',
+                  '&:hover': { opacity: 0.85 },
+                }}
+              >
+                <TgIcon size={chatIconSize} />
+              </Box>
+            </>
+          ) : null}
+        </Stack>
+      ) : null}
     </Stack>
   );
 });
@@ -307,6 +354,10 @@ type PaymentMethodCellProps = {
   canEdit?: boolean;
   onEdit?: (row: DepositRow) => void;
   compact?: boolean;
+  canUpdateMid?: boolean;
+  midOptions?: { value: string; label: string }[];
+  midUpdating?: boolean;
+  onMidChange?: (row: DepositRow, mid: string) => void;
 };
 
 export const PaymentMethodCell = memo(function PaymentMethodCell({
@@ -314,11 +365,90 @@ export const PaymentMethodCell = memo(function PaymentMethodCell({
   canEdit,
   onEdit,
   compact,
+  canUpdateMid,
+  midOptions = [],
+  midUpdating,
+  onMidChange,
 }: PaymentMethodCellProps) {
   const pending = String(row.status || '').toLowerCase() === 'pending';
   const gateway = display(row.paymentGatewayName);
+  const midValue = row.mid != null && String(row.mid).trim() !== '' ? String(row.mid) : '';
   const mid = display(row.mid);
   const title = [gateway, mid].filter((v) => v && v !== '—').join(' · ');
+  const options = useMemo(() => {
+    const list = midOptions.filter((o) => o.value);
+    if (midValue && !list.some((o) => o.value === midValue)) {
+      return [{ value: midValue, label: midValue }, ...list];
+    }
+    return list;
+  }, [midOptions, midValue]);
+
+  const midSelect =
+    options.length > 0 ? (
+      <TextField
+        select
+        size="small"
+        value={midValue}
+        disabled={!canUpdateMid || midUpdating}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => {
+          e.stopPropagation();
+          const next = e.target.value;
+          if (!canUpdateMid || next === midValue) return;
+          onMidChange?.(row, next);
+        }}
+        sx={{
+          width: compact ? 96 : '100%',
+          maxWidth: compact ? 96 : '100%',
+          minWidth: compact ? 80 : 0,
+          mt: compact ? 0 : 0.25,
+          flexShrink: 0,
+          '& .MuiInputBase-root': {
+            fontSize: compact ? 10.5 : 11,
+            minHeight: compact ? 26 : 30,
+          },
+          '& .MuiSelect-select': {
+            py: compact ? 0.35 : 0.5,
+            px: 1,
+          },
+        }}
+        SelectProps={{
+          displayEmpty: true,
+          renderValue: (selected) => {
+            const value = String(selected || '');
+            if (!value) return '—';
+            const match = options.find((o) => o.value === value);
+            return match?.label || value;
+          },
+        }}
+      >
+        {!midValue ? (
+          <MenuItem value="">
+            <em>—</em>
+          </MenuItem>
+        ) : null}
+        {options.map((o) => (
+          <MenuItem key={o.value} value={o.value} sx={{ fontSize: 12 }}>
+            {o.label}
+          </MenuItem>
+        ))}
+      </TextField>
+    ) : (
+      <Typography
+        sx={{
+          fontSize: compact ? 10.5 : 11,
+          opacity: 0.85,
+          lineHeight: 1.05,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          textAlign: 'center',
+          maxWidth: compact ? 48 : '100%',
+        }}
+      >
+        {mid}
+      </Typography>
+    );
 
   if (compact) {
     return (
@@ -326,13 +456,13 @@ export const PaymentMethodCell = memo(function PaymentMethodCell({
         direction="row"
         alignItems="center"
         justifyContent="center"
-        spacing={0.35}
+        spacing={0.4}
         title={title}
         sx={{
           width: '100%',
           maxWidth: '100%',
           minWidth: 0,
-          px: 0.25,
+          px: 0.15,
           flexWrap: 'nowrap',
           overflow: 'hidden',
         }}
@@ -340,8 +470,8 @@ export const PaymentMethodCell = memo(function PaymentMethodCell({
         <Typography
           sx={{
             fontSize: pending ? 11.5 : 12,
-            fontWeight: 600,
-            lineHeight: 1.05,
+            fontWeight: 650,
+            lineHeight: 1.1,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -351,20 +481,7 @@ export const PaymentMethodCell = memo(function PaymentMethodCell({
         >
           {gateway}
         </Typography>
-        <Typography
-          sx={{
-            fontSize: 10.5,
-            opacity: 0.85,
-            lineHeight: 1.05,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            flexShrink: 0,
-            maxWidth: 48,
-          }}
-        >
-          {mid}
-        </Typography>
+        {midSelect}
         {canEdit ? (
           <IconButton size="small" onClick={() => onEdit?.(row)} sx={{ p: 0.05, flexShrink: 0 }}>
             <EditIcon sx={{ fontSize: 13 }} />
@@ -406,24 +523,88 @@ export const PaymentMethodCell = memo(function PaymentMethodCell({
       >
         {gateway}
       </Typography>
-      <Typography
-        sx={{
-          fontSize: 11,
-          width: '100%',
-          maxWidth: '100%',
-          minWidth: 0,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          textAlign: 'center',
-        }}
-      >
-        {mid}
-      </Typography>
+      {midSelect}
       {canEdit ? (
         <IconButton size="small" onClick={() => onEdit?.(row)} sx={{ p: 0.25 }}>
           <EditIcon sx={{ fontSize: 16 }} />
         </IconButton>
+      ) : null}
+    </Stack>
+  );
+});
+
+type AmountCellProps = {
+  row: DepositRow;
+  compact?: boolean;
+};
+
+export const AmountCell = memo(function AmountCell({ row, compact }: AmountCellProps) {
+  const key = String(row.uniqueKey || '').trim();
+  return (
+    <Stack
+      direction="row"
+      alignItems="baseline"
+      spacing={0.75}
+      sx={{ minWidth: 0, flexWrap: 'wrap', justifyContent: 'center' }}
+    >
+      <Typography sx={{ fontSize: compact ? 11.5 : 12, fontWeight: 600, lineHeight: 1.2 }}>
+        {formatAmount(row.amount ?? 0)}
+      </Typography>
+      {key ? (
+        <Typography
+          sx={{
+            fontSize: 11,
+            lineHeight: 1.2,
+            opacity: 0.75,
+            wordBreak: 'break-all',
+          }}
+          title={key}
+        >
+          {key}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+});
+
+type ApprovedByCellProps = {
+  row: DepositRow;
+  compact?: boolean;
+};
+
+export const ApprovedByCell = memo(function ApprovedByCell({ row, compact }: ApprovedByCellProps) {
+  if (!isDepositApprovedStatus(row.status)) return <>—</>;
+  const name = depositApproverName(row);
+  const ts = depositApprovedAt(row);
+  const date = ts ? formatDisplayDate(ts) : '';
+  const time = ts ? formatDisplayTime(ts) : '';
+  if (!name && !date && !time) return <>—</>;
+  if (compact) {
+    return (
+      <Typography
+        sx={{
+          fontSize: 11,
+          lineHeight: 1.05,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          maxWidth: 130,
+        }}
+        title={[name, date, time].filter(Boolean).join(' ')}
+      >
+        {name || '—'}
+        {date || time ? ` · ${[date, time].filter(Boolean).join(' ')}` : ''}
+      </Typography>
+    );
+  }
+  return (
+    <Stack alignItems="center" spacing={0.15}>
+      {name ? <Typography sx={{ fontSize: 12, lineHeight: 1.2 }}>{name}</Typography> : <>—</>}
+      {date ? (
+        <Typography sx={{ fontSize: 11, opacity: 0.75, lineHeight: 1.2 }}>{date}</Typography>
+      ) : null}
+      {time ? (
+        <Typography sx={{ fontSize: 11, opacity: 0.75, lineHeight: 1.2 }}>{time}</Typography>
       ) : null}
     </Stack>
   );

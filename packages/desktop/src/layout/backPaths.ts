@@ -52,6 +52,9 @@ export function getBackPath(pathname: string): string | null {
   if (pathname.startsWith('/caller-responsibility/bot-users')) {
     return '/caller-responsibility';
   }
+  if (pathname.startsWith('/caller-responsibility/automation-bot-calls')) {
+    return '/caller-responsibility';
+  }
   if (pathname.startsWith('/caller-responsibility/details')) {
     return '/caller-responsibility';
   }
@@ -66,6 +69,12 @@ export function getBackPath(pathname: string): string | null {
   }
   if (pathname.startsWith('/depositList/')) {
     return '/depositList';
+  }
+  if (
+    pathname === '/deposit/app-notifications' ||
+    pathname === '/deposit/deposit-withdrawal-links'
+  ) {
+    return '/deposit';
   }
   if (pathname === '/funds/mid/payingAccount' || pathname === '/funds/payin') {
     return '/funds/mid';

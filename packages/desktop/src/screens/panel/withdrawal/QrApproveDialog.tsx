@@ -12,7 +12,7 @@ import {
 } from '@mui/material';
 import { fieldSx, orangeBtnSx } from '@/screens/panel/transactions/shared';
 import type { MidOption } from '@/screens/panel/transactions/shared';
-import { MANUAL_GATEWAYS } from './types';
+import { filterManualGatewayOptions, MANUAL_GATEWAYS } from './types';
 import type { WithdrawalRow } from './types';
 import { midLabel, sendToBankName } from './logic';
 import { UpiQr } from './UpiQr';
@@ -45,7 +45,9 @@ export function QrApproveDialog({
   onClose,
   onSubmit,
 }: Props) {
-  const gateways = Array.from(new Set([...MANUAL_GATEWAYS, ...payoutGateways]));
+  const gateways = filterManualGatewayOptions(
+    Array.from(new Set([...MANUAL_GATEWAYS, ...payoutGateways])),
+  );
   const noteId = row ? sendToBankName(row) : '';
   const note = noteId && noteId !== '—' ? `Note:${noteId}` : '';
 

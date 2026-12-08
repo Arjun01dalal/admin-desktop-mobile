@@ -139,6 +139,34 @@ module.exports = {
     encryptRequest: false,
     decryptResponse: true,
   },
+  /** Caller Responsibility — Automation Bot Calls list (filter.reason + dates) */
+  'caller.getAutomationBotCalls': {
+    method: 'POST',
+    path: '/SubAdmin/get-automation-bot-calls',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+  /** Caller Responsibility — Automation Bot Calls status counts */
+  'caller.automationBotCallsCounts': {
+    method: 'POST',
+    path: '/SubAdmin/automation-bot-calls-counts',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  /** Caller Responsibility — single automation bot call detail (transcript / recording urls) */
+  'caller.getAutomationBotCallById': {
+    method: 'GET',
+    path: '/SubAdmin/automation-bot-calls/{id}',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+  /**
+   * Auth recording stream (audio/mpeg) as base64 — Electron local.
+   * Mobile downloads the same path with Bearer via FileSystem.
+   */
+  'caller.getAutomationBotRecording': {
+    type: 'local',
+  },
   'caller.withdrawalByEmpcode': {
     method: 'POST',
     path: '/SubAdmin/withdrawal-by-empcode',
@@ -313,6 +341,13 @@ module.exports = {
     method: 'POST',
     path: '/User/getAll',
     encryptRequest: true,
+    decryptResponse: true,
+  },
+  /** New Registration — Play Store Leads toggle (admin NewRegisterUsers). */
+  'users.playstoreGetAll': {
+    method: 'POST',
+    path: '/playstore-users/get-all',
+    encryptRequest: false,
     decryptResponse: true,
   },
   'users.getAllBalance': {
@@ -859,6 +894,25 @@ module.exports = {
     encryptRequest: false,
     decryptResponse: true,
   },
+  /** Daily Account Report — MID GST / commission charge rate + payment status. */
+  'dailyAccountReport.midCharges.set': {
+    method: 'POST',
+    path: '/midCharges',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+  'dailyAccountReport.midCharges.paymentStatus': {
+    method: 'POST',
+    path: '/midCharges/payment-status',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+  'dailyAccountReport.midCharges.list': {
+    method: 'GET',
+    path: '/midCharges',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
   'dailyAccountReport.allotments.create': {
     method: 'POST',
     path: '/midAllotments',
@@ -913,6 +967,17 @@ module.exports = {
   'dailyAccountReport.balances.correct': {
     type: 'local',
   },
+  /** Daily Account Report — MID ledger (withdrawals + payment entries for a day). */
+  'dailyAccountReport.entries.ledger': {
+    method: 'GET',
+    path: '/midAllotmentEntries/ledger',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+  /** Daily Account Report — create payment / expense entry (multipart when image attached). */
+  'dailyAccountReport.entries.create': {
+    type: 'local',
+  },
   // Deposit Config
   'depositConfig.getAll': {
     method: 'POST',
@@ -929,6 +994,19 @@ module.exports = {
   'depositConfig.update': {
     method: 'POST',
     path: '/depositConfig/update',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  // Deposit eligibility PnL gate (/api/config/depositEligibility.pnlConfig)
+  'depositEligibility.getPnlConfig': {
+    method: 'GET',
+    path: '/config/depositEligibility.pnlConfig',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+  'depositEligibility.setPnlConfig': {
+    method: 'PUT',
+    path: '/config/depositEligibility.pnlConfig',
     encryptRequest: true,
     decryptResponse: true,
   },
@@ -1624,6 +1702,31 @@ module.exports = {
     method: 'GET',
     path: '/dialer/caller-dashboard',
     encryptRequest: false,
+    decryptResponse: true,
+  },
+  /** Caller Break — status / toggle / history / summary */
+  'caller.breakStatus': {
+    method: 'POST',
+    path: '/SubAdmin/break-status',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  'caller.toggleBreak': {
+    method: 'POST',
+    path: '/SubAdmin/toggle-break',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  'caller.breakHistory': {
+    method: 'POST',
+    path: '/SubAdmin/break-history',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  'caller.breakSummary': {
+    method: 'POST',
+    path: '/SubAdmin/break-summary',
+    encryptRequest: true,
     decryptResponse: true,
   },
   'campaign.list': {
@@ -2542,6 +2645,27 @@ module.exports = {
   },
 
   // Deposit page
+  /** Deposit → Read Notifications list. */
+  'deposits.appNotifications': {
+    method: 'POST',
+    path: '/appNotifications/getAll',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  /** Deposit → Bank statement customer lookup (UTR / VPA). */
+  'deposits.bankStatementCustomer': {
+    method: 'POST',
+    path: '/transaction/bank-statement-customer',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  /** Deposit → Deposit ↔ Withdrawal linked records. */
+  'deposits.depositWithdrawalLinks': {
+    method: 'POST',
+    path: '/transaction/deposit-withdrawal-link',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
   'deposits.transactions': {
     method: 'POST',
     path: '/transaction/getAllTransaction',
@@ -2766,6 +2890,27 @@ module.exports = {
     encryptRequest: true,
     decryptResponse: true,
   },
+  /** Match sheet payout row → withdrawal txn (last4 / userName / ifscFirst4) */
+  'withdrawals.matchTransaction': {
+    method: 'POST',
+    path: '/transaction/match-withdrawal-transaction',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+
+  // Withdrawal Consent page
+  'withdrawalConsent.getAll': {
+    method: 'POST',
+    path: '/withdrawal-consent/getAll',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
+  'withdrawalConsent.update': {
+    method: 'POST',
+    path: '/withdrawal-consent/update',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
 
   // Fund Requests page
   'fundRequests.summary': {
@@ -2958,6 +3103,12 @@ module.exports = {
   'whatsappMid.stopType': {
     method: 'POST',
     path: '/SubAdmin/stop-gateway-upi-type',
+    encryptRequest: false,
+    decryptResponse: true,
+  },
+  'whatsappMid.updateSkip': {
+    method: 'POST',
+    path: '/SubAdmin/update-gateway-upi-skip',
     encryptRequest: false,
     decryptResponse: true,
   },

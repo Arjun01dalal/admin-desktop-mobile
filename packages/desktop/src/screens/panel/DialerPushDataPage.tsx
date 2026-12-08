@@ -21,9 +21,10 @@ import {
   pickPageSizes,
 } from '@astro/shared';
 import { secureApi } from '@/api/secureClient';
-import { canAccessNavItem, Permissions } from '@/auth/permissions';
+import { canAccessNavItem, hasPermission, Permissions } from '@/auth/permissions';
 import { CommonTable, type CommonTableColumn } from '@/components/CommonTable';
 import { CollapsibleFilterPanel } from '@/components/CollapsibleFilterPanel';
+import { maskMobile } from '@/screens/panel/shared';
 import { todayIST, formatDisplayDate, formatDisplayTime } from '@/utils/dates';
 
 type DialerPushRow = Record<string, unknown> & {
@@ -408,6 +409,7 @@ export function DialerPushDataPage() {
     id: 'dialerPushData',
     permission: Permissions.dialer_push_data,
   });
+  const canShowMobile = hasPermission(Permissions.show_mobile);
 
   const [listId, setListId] = useState('');
   const [listName, setListName] = useState('');
@@ -602,11 +604,14 @@ export function DialerPushDataPage() {
           ) {
             return formatDateTime(row[col]);
           }
+          if (col === 'phone_number' || col === 'mobile' || col === 'mobileNo') {
+            return maskMobile(row[col], canShowMobile);
+          }
           return display(row[col]);
         },
       })),
     ],
-    [columnsKeys],
+    [columnsKeys, canShowMobile],
   );
 
   if (!canView) {

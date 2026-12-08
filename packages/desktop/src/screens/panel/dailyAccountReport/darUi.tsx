@@ -65,8 +65,16 @@ export function StatusPill({ status }: { status?: string }) {
   );
 }
 
-export function SoftPill({ children }: { children: ReactNode }) {
-  return <span className={dar.pillSoft}>{children}</span>;
+export function SoftPill({
+  children,
+  tone = 'soft',
+}: {
+  children: ReactNode;
+  tone?: 'soft' | 'on' | 'off' | 'warn';
+}) {
+  const toneClass =
+    tone === 'on' ? dar.pillOn : tone === 'off' ? dar.pillOff : tone === 'warn' ? dar.pillWarn : dar.pillSoft;
+  return <span className={toneClass}>{children}</span>;
 }
 
 export function Pager({
@@ -119,6 +127,7 @@ export function StatusFilter({
       fullWidth={false}
       label="Status"
       value={value}
+      InputLabelProps={{ shrink: true }}
       SelectProps={{ displayEmpty: true }}
       onChange={(event) => onChange(event.target.value)}
     >

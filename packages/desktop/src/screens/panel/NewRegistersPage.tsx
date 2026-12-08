@@ -18,7 +18,7 @@ import { CommonTable } from '@/components/CommonTable';
 import { TablePanel } from '@/components/TablePanel';
 import { CLIENT_NAMES } from '@/constants/clientNames';
 import { DEFAULT_ITEMS_PER_PAGE } from '@/utils/pagination';
-import { CALLER_ROLE_IDS } from '@/screens/panel/callerResponsibility/constants';
+import { isPlainCallerRole } from '@astro/shared';
 import { campaignsForLoginUser } from './newRegisters/campaignList';
 import { NewRegistersToolbar } from './newRegisters/NewRegistersToolbar';
 import { NewRegistersFiltersProvider } from './newRegisters/FiltersContext';
@@ -39,12 +39,8 @@ import type {
 
 function isNewRegistersCaller(roleId?: string): boolean {
   const id = String(roleId || getRoleId() || '');
-  if (id && CALLER_ROLE_IDS.has(id)) return true;
-  const name = String(localStorage.getItem('role') || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-  return name === 'caller' || name === 'caller_new';
+  const name = String(localStorage.getItem('role') || '');
+  return isPlainCallerRole(id, name);
 }
 
 export function NewRegistersPage() {
@@ -87,6 +83,7 @@ export function NewRegistersPage() {
   const [newRegistration, setNewRegistration] = useState<NewRegistrationFilter>('True');
   const [otherState, setOtherState] = useState(false);
   const [nonPerforming, setNonPerforming] = useState(false);
+  const [isPlayStoreLeads, setIsPlayStoreLeads] = useState(false);
   const [appVersions, setAppVersions] = useState<Record<string, string>>({});
 
   const [commentOpen, setCommentOpen] = useState(false);
@@ -186,6 +183,7 @@ export function NewRegistersPage() {
     startDate,
     endDate,
     columnFilters,
+    isPlayStoreLeads,
   );
   const deferredRows = useDeferredValue(rows);
 
@@ -295,7 +293,7 @@ export function NewRegistersPage() {
       <Stack direction="row" alignItems="flex-start" spacing={1.5} sx={{ mb: 1, flexShrink: 0 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <NewRegistersToolbar
-            title="New Registration"
+            title={isPlayStoreLeads ? 'Play Store Leads' : 'New Registration'}
             startDate={startDate}
             endDate={endDate}
             itemsPerPage={itemsPerPage}
@@ -331,6 +329,11 @@ export function NewRegistersPage() {
             onApply={applyFilters}
             onRefresh={applyFilters}
             c2cUserIds={rows.map((r) => String(r._id || '').trim()).filter(Boolean)}
+            isPlayStoreLeads={isPlayStoreLeads}
+            onTogglePlayStoreLeads={() => {
+              setIsPlayStoreLeads((v) => !v);
+              setPage(1);
+            }}
           />
         </Box>
       </Stack>

@@ -8,10 +8,14 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
   FormControlLabel,
+  FormLabel,
   IconButton,
   InputAdornment,
   MenuItem,
+  Radio,
+  RadioGroup,
   Stack,
   TextField,
   Typography,
@@ -30,7 +34,7 @@ import {
   type CreateUserMode,
 } from '@astro/shared/createUserForm';
 import { secureApi } from '@/api/secureClient';
-import { hasPermission } from '@/auth/permissions';
+import { hasPermission, isDevFullAccessRole } from '@/auth/permissions';
 import { getStoredUser } from '@/utils/dates';
 import { APP_OPTIONS, INDIA_STATES } from './constants';
 
@@ -56,6 +60,7 @@ const orangeBtnSx = {
 export function CreateUserDialog({ open, mode, onClose, onCreated }: Props) {
   const isAdmin = mode === 'admin';
   const canCreateMaster = !isAdmin && hasPermission('create_master_user');
+  const canChooseTesting = !isAdmin && isDevFullAccessRole();
 
   const [form, setForm] = useState<CreateUserForm>(EMPTY_CREATE_USER_FORM);
   const [errors, setErrors] = useState<CreateUserFormErrors>({});
@@ -65,8 +70,8 @@ export function CreateUserDialog({ open, mode, onClose, onCreated }: Props) {
   const [otp, setOtp] = useState('');
 
   const requiresOtp = useMemo(
-    () => createUserRequiresOtp(mode, form.master),
-    [mode, form.master],
+    () => createUserRequiresOtp(mode, form.master, canChooseTesting && form.isTesting),
+    [mode, form.master, form.isTesting, canChooseTesting],
   );
 
   useEffect(() => {
@@ -81,7 +86,7 @@ export function CreateUserDialog({ open, mode, onClose, onCreated }: Props) {
   const setField = <K extends keyof CreateUserForm>(key: K, value: CreateUserForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
-    if (key === 'master' && value === true) {
+    if ((key === 'master' || key === 'isTesting') && value === true) {
       setOtpStep(false);
       setOtp('');
       setErrors((prev) => ({ ...prev, otp: undefined }));
@@ -216,6 +221,11 @@ export function CreateUserDialog({ open, mode, onClose, onCreated }: Props) {
         {!otpStep && form.master ? (
           <Typography variant="body2" color="error.main" sx={{ mt: 0.5, fontWeight: 600 }}>
             Master user — OTP is skipped.
+          </Typography>
+        ) : null}
+        {!otpStep && !form.master && canChooseTesting && form.isTesting ? (
+          <Typography variant="body2" color="warning.main" sx={{ mt: 0.5, fontWeight: 600 }}>
+            Testing user — OTP is skipped.
           </Typography>
         ) : null}
       </DialogTitle>
@@ -365,6 +375,51 @@ export function CreateUserDialog({ open, mode, onClose, onCreated }: Props) {
                 </Box>
               ) : null}
             </Stack>
+
+            {canChooseTesting ? (
+              <FormControl component="fieldset" sx={{ width: '100%' }}>
+                <FormLabel
+                  component="legend"
+                  sx={{ typography: 'body2', fontWeight: 700, color: 'text.primary', mb: 0.5 }}
+                >
+                  Account type
+                </FormLabel>
+                <RadioGroup
+                  row
+                  value={form.isTesting ? 'testing' : 'live'}
+                  onChange={(e) => setField('isTesting', e.target.value === 'testing')}
+                >
+                  <FormControlLabel
+                    value="live"
+                    control={<Radio size="small" sx={{ color: '#f1a144', '&.Mui-checked': { color: '#f1a144' } }} />}
+                    label={
+                      <Box>
+                        <Typography variant="body2" fontWeight={700}>
+                          Live
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          OTP required
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                  <FormControlLabel
+                    value="testing"
+                    control={<Radio size="small" sx={{ color: '#f1a144', '&.Mui-checked': { color: '#f1a144' } }} />}
+                    label={
+                      <Box>
+                        <Typography variant="body2" fontWeight={700}>
+                          Testing
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Skip OTP
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                </RadioGroup>
+              </FormControl>
+            ) : null}
 
             {isAdmin ? (
               <Box

@@ -51,6 +51,62 @@ function resolveAppFilter(
   return undefined;
 }
 
+function mapPlayStoreLead(row: Record<string, unknown>): UserRow {
+  const mobile = String(row.mobileNo || row.mobile || '').trim();
+  return {
+    ...row,
+    _id: String(row._id || row.userId || row.id || mobile || ''),
+    name: String(row.name || row.userName || ''),
+    mobile,
+    clientName: String(row.clientName || ''),
+    balance: Number(row.balance ?? 0) || 0,
+    createdOn: String(row.createdOn || row.createdAt || row.date || ''),
+    userComesFrom: String(row.userComesFrom || 'Play Store'),
+    played: String(row.played || ''),
+    userBankName: String(row.userBankName || ''),
+    kyc: Boolean(row.kyc ?? false),
+    accountNumber: String(row.accountNumber || ''),
+    aadhaarNumber: String(row.aadhaarNumber || ''),
+    email: String(row.email || ''),
+    city: String(row.city || ''),
+    state: String(row.state || ''),
+    empCode: String(row.empCode || ''),
+    isPlayStoreLead: true,
+  };
+}
+
+function resolvePlayStoreList(body: unknown): {
+  items: Record<string, unknown>[];
+  total: number;
+} {
+  let root: unknown = body;
+  if (root && typeof root === 'object' && !Array.isArray(root)) {
+    const obj = root as Record<string, unknown>;
+    if (obj.payload && typeof obj.payload === 'object') root = obj.payload;
+    else if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+      root = obj.data;
+    }
+  }
+  const payload =
+    root && typeof root === 'object' && !Array.isArray(root)
+      ? (root as Record<string, unknown>)
+      : {};
+  const rawItems =
+    (Array.isArray(payload.data) && payload.data) ||
+    (Array.isArray(payload.items) && payload.items) ||
+    (Array.isArray(payload.users) && payload.users) ||
+    (Array.isArray(root) ? root : []) ||
+    [];
+  const items = rawItems.filter(
+    (item): item is Record<string, unknown> =>
+      !!item && typeof item === 'object' && !Array.isArray(item),
+  );
+  const total =
+    Number(payload.total ?? payload.totalCount ?? payload.count ?? items.length) ||
+    items.length;
+  return { items, total };
+}
+
 export function useNewRegistersQuery(
   admin: NewRegistersAdmin | null | undefined,
   page: number,
@@ -58,6 +114,7 @@ export function useNewRegistersQuery(
   startDate: string,
   endDate: string,
   columnFilters: NewRegistersQueryFilters,
+  isPlayStoreLeads = false,
 ) {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -107,6 +164,39 @@ export function useNewRegistersQuery(
       begin();
       setLoading(true);
       try {
+        if (isPlayStoreLeads) {
+          const body: Record<string, unknown> = {
+            pageNo,
+            itemsPerPage,
+          };
+          const clientName = String(columnFilters.appClientName || '').trim();
+          const mobileNo = String(columnFilters.searchMobile || '')
+            .replace(/\D/g, '')
+            .trim();
+          const name = String(columnFilters.searchName || '').trim();
+          if (clientName) body.clientName = clientName;
+          if (mobileNo) body.mobileNo = mobileNo;
+          if (name) body.name = name;
+          if (startDate.trim()) body.startDate = startDate.trim();
+          if (endDate.trim()) body.endDate = endDate.trim();
+
+          const res = await secureApi('users.playstoreGetAll', body);
+          if (!isCurrent(gen)) return;
+          if (!res.ok) {
+            toast.error(res.message || 'Failed to load Play Store leads');
+            setRows([]);
+            setTotal(0);
+            return;
+          }
+          const { items, total: apiTotal } = resolvePlayStoreList(res.data);
+          const list = items.map(mapPlayStoreLead);
+          startTransition(() => {
+            setRows(list);
+            setTotal(apiTotal || list.length);
+          });
+          return;
+        }
+
         const payload: Record<string, unknown> = {
           itemsPerPage,
           pageNo,
@@ -149,6 +239,16 @@ export function useNewRegistersQuery(
         // Hoist nests + copy alt-key values onto Laxmi field names.
         list = list.map((row) => {
           const flat = { ...flattenUserRow(row) } as UserRow & Record<string, unknown>;
+          if (!String(flat.name || '').trim()) {
+            const altName = String(
+              flat.userName || flat.username || flat.fullName || flat.FullName || '',
+            ).trim();
+            if (altName) flat.name = altName;
+          }
+          if (!String(flat.clientName || '').trim()) {
+            const altApp = String(flat.appName || flat.app_name || '').trim();
+            if (altApp) flat.clientName = altApp;
+          }
           if (!String(flat.userComesFrom || '').trim()) {
             const picked = pickUserComesFrom(flat);
             if (picked !== 'Company') flat.userComesFrom = picked;
@@ -202,6 +302,10 @@ export function useNewRegistersQuery(
       buildFilter,
       columnFilters.showEmptyRecord,
       columnFilters.newRegistration,
+      columnFilters.appClientName,
+      columnFilters.searchMobile,
+      columnFilters.searchName,
+      isPlayStoreLeads,
       isCurrent,
       next,
       begin,
@@ -224,6 +328,7 @@ export function useNewRegistersQuery(
     columnFilters.newRegistration,
     columnFilters.otherState,
     columnFilters.nonPerforming,
+    isPlayStoreLeads,
   ]);
 
   return { rows, setRows, total, loading, load };

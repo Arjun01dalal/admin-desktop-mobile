@@ -128,9 +128,7 @@ export const TERMINAL_STATUSES = new Set(['Approved', 'Rejected', 'Reverse', 'Ca
 
 export const MANUAL_GATEWAYS = [
   'Manual',
-  'bramhadev',
   'jk Bank',
-  'personal',
   'kotak',
   'OFS-HDFC',
   'OFS-AXIS',
@@ -144,6 +142,18 @@ export const MANUAL_GATEWAYS = [
   'rpf',
   'shyam-trading',
 ] as const;
+
+/** Hidden from Manual / QR / Bulk Manual gateway pickers. */
+const HIDDEN_MANUAL_GATEWAYS = new Set(['bramhadev', 'personal']);
+
+export function filterManualGatewayOptions(gateways: string[]): string[] {
+  return gateways.filter((g) => {
+    const key = String(g || '')
+      .trim()
+      .toLowerCase();
+    return key && !HIDDEN_MANUAL_GATEWAYS.has(key);
+  });
+}
 
 /** Always offered in Gateway/MID pickers (admin-panel-domains Withdrawal.tsx). */
 export const EXTRA_MID = 'CashDeposit';
@@ -229,6 +239,7 @@ export const DELAY_REASONS = [
   'multiple withdrawal will be given one by one',
   'withdrawal is on hold  due to high loss PNL',
   'waiting for the boss  reply',
+  'Suspicious Chargeback Possibility',
 ] as const;
 
 export const WIN_IN_OPTIONS = ['', 'E', 'C', 'S'] as const;

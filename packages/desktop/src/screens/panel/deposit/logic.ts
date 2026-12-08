@@ -13,10 +13,10 @@ export {
 export function depositRowBg(status?: string, mode: 'light' | 'dark' = 'dark'): string | undefined {
   const s = String(status || '').toLowerCase();
   const light = mode === 'light';
-  // Light mode needs pale tints — the dark greens/reds turn rows unreadable.
+  // Opaque fills only — sticky left columns show scrolled cells through rgba.
   if (s === 'approved' || s === 'approved-clr' || s === 'success') {
-    // Light orange (replaces parrot green).
-    return light ? '#ffe8cc' : 'rgba(255, 159, 10, 0.28)';
+    // Soft orange tint over table paper (#1a1a1f / #fff).
+    return light ? '#fff4e6' : '#2a2118';
   }
   if (s === 'rejected' || s === 'failed' || s === 'cancel') {
     return light ? '#fde8e8' : '#3d1b1b';

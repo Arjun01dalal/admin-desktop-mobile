@@ -1,7 +1,7 @@
 /**
  * Gtel Caller Dashboard — desktop UI parity with web admin CallerDashboard.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { CallerDashDispositionModal } from '@/screens/panel/gtel/CallerDashDispositionModal';
@@ -27,8 +27,10 @@ import { todayIST } from '@/utils/dates';
 import {
   Box,
   Button,
+  FormControlLabel,
   Paper,
   Stack,
+  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -50,13 +52,22 @@ const loadBtnSx = {
 
 export function GtelCallerDashboardPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
   const palette = useDashPalette();
-  const { canShowGtelDashboard, canShowAskAiBtn, lockEmpCode, loginEmpCode } = useGtelAuth();
+  const {
+    canShowGtelDashboard,
+    canShowAskAiBtn,
+    lockEmpCode,
+    loginEmpCode,
+    isCaller,
+  } = useGtelAuth();
+  /** Break History/Summary — callers ko nahi, baaki sabko */
+  const canShowBreakReports = !isCaller;
 
   const initialFrom = params.get('from')?.trim() || todayIST();
   const initialTo = params.get('to')?.trim() || todayIST();
   const initialEmp = lockEmpCode ? loginEmpCode : params.get('empCode')?.trim() || '';
+  const initialIsBot = params.get('isBot') === 'true';
 
   const [draftFrom, setDraftFrom] = useState(initialFrom);
   const [draftTo, setDraftTo] = useState(initialTo);
@@ -64,6 +75,8 @@ export function GtelCallerDashboardPage() {
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
   const [empCode, setEmpCode] = useState(initialEmp);
+  /** When true, /dialer/caller-dashboard is called with isBot: true (else false). */
+  const [isBot, setIsBot] = useState(initialIsBot);
   /** Chart = tabbed one-chart; Table = all charts stacked. */
   const [view, setView] = useState<ViewMode>('table');
   const [showGraphs, setShowGraphs] = useState(false);
@@ -76,7 +89,12 @@ export function GtelCallerDashboardPage() {
   } | null>(null);
   const [naradAskOpen, setNaradAskOpen] = useState(false);
 
-  const { cards, callers, loading, error } = useGtelCallerDashboard({ from, to, empCode });
+  const { cards, callers, loading, error } = useGtelCallerDashboard({
+    from,
+    to,
+    empCode,
+    isBot,
+  });
 
   const campaignItems = useMemo(
     () =>
@@ -112,7 +130,19 @@ export function GtelCallerDashboardPage() {
     setFrom(today);
     setTo(today);
     setEmpCode(emp);
+    setIsBot(false);
   }, [lockEmpCode, loginEmpCode]);
+
+  /** Keep URL in sync; isBot toggle itself triggers dashboard refetch via hook deps. */
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (from.trim()) next.set('from', from.trim());
+    if (to.trim()) next.set('to', to.trim());
+    const code = lockEmpCode ? loginEmpCode : empCode.trim();
+    if (code) next.set('empCode', code);
+    if (isBot) next.set('isBot', 'true');
+    setSearchParams(next, { replace: true });
+  }, [empCode, from, isBot, lockEmpCode, loginEmpCode, setSearchParams, to]);
 
   const openCalls = useCallback((row: GtelCallerDashRow) => {
     const code = String(row.empCode || '').trim();
@@ -146,6 +176,29 @@ export function GtelCallerDashboardPage() {
           </Typography>
         </Box>
         <Stack direction="row" gap={1} flexWrap="wrap" useFlexGap>
+          {canShowBreakReports ? (
+            <Button
+              variant="contained"
+              size="small"
+              onClick={() => {
+                const next = new URLSearchParams();
+                next.set('tab', 'history');
+                if (from) next.set('from', from);
+                if (to) next.set('to', to);
+                if (!lockEmpCode && empCode) next.set('empCode', empCode);
+                navigate(`/gtel-break-reports?${next.toString()}`);
+              }}
+              sx={{
+                ...orangeBtnSx,
+                height: 36,
+                bgcolor: '#6a1b9a',
+                '&:hover': { bgcolor: '#4a148c' },
+                color: '#fff',
+              }}
+            >
+              Break History
+            </Button>
+          ) : null}
           {canShowAskAiBtn ? (
             <Button
               variant="contained"
@@ -210,6 +263,32 @@ export function GtelCallerDashboardPage() {
           <Button variant="outlined" disabled={loading} onClick={resetFilters}>
             Reset
           </Button>
+          <FormControlLabel
+            sx={{
+              m: 0,
+              ml: 0.5,
+              px: 1.25,
+              height: 40,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 1,
+              bgcolor: isBot ? 'rgba(241,161,68,0.10)' : 'transparent',
+            }}
+            control={
+              <Switch
+                size="small"
+                checked={isBot}
+                disabled={loading}
+                onChange={(_, checked) => setIsBot(checked)}
+                color="warning"
+              />
+            }
+            label={
+              <Typography variant="body2" fontWeight={700}>
+                Is Bot
+              </Typography>
+            }
+          />
           <Button
             variant="outlined"
             size="small"

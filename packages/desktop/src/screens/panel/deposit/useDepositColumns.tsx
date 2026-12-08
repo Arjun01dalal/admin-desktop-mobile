@@ -7,11 +7,7 @@ import {
 } from '@mui/material';
 import { type CommonTableColumn } from '@/components/CommonTable';
 import { CLIENT_NAMES, appCodeForName } from '@/constants/clientNames';
-import {
-  formatAmount,
-  formatDisplayDate,
-  formatDisplayTime,
-} from '@/utils/dates';
+import { formatAmount, formatDisplayDate, formatDisplayTime } from '@/utils/dates';
 import { display } from '@/screens/panel/shared';
 import { INDIA_STATES } from '@/screens/panel/users/constants';
 import {
@@ -20,9 +16,12 @@ import {
 import {
   type DepositRow,
   depositRowBg,
+  AmountCell,
+  ApprovedByCell,
   IndexCell,
   MobileCell,
   PaymentMethodCell,
+  StatusBadge,
   TxnDetailsCell,
   LastActivityCell,
   PersonCell,
@@ -37,6 +36,7 @@ type ColumnFilters = {
   userMobile: string;
   clientName: string;
   amount: string;
+  uniqueKey: string;
   status: string;
   userState: string;
   userCity: string;
@@ -64,6 +64,8 @@ export type DepositColumnCtx = {
   searchFilter: (key: keyof ColumnFilters, placeholder: string) => ReactNode;
   selectFilter: (key: keyof ColumnFilters, options: { value: string; label: string }[]) => ReactNode;
   midOptions: { value: string; label: string }[];
+  updatingMidId: string;
+  onMidChange: (row: DepositRow, mid: string) => void;
   openEdit: (row: DepositRow) => void;
   markChecked: (row: DepositRow, check: 'first' | 'second') => void;
   load: () => void | Promise<void>;
@@ -103,13 +105,17 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
         filter: ctx.searchFilter('userName', 'User name'),
         render: (row) => (
           <Typography
+            title={display(row.userName)}
             sx={{
               fontSize: 12,
-              lineHeight: ctx.compactRows ? 1.3 : undefined,
-              fontWeight: 600,
+              lineHeight: 1.3,
+              fontWeight: 650,
               cursor: row.userId ? 'pointer' : 'default',
-              whiteSpace: 'normal',
               maxWidth: 140,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              '&:hover': row.userId ? { textDecoration: 'underline' } : undefined,
             }}
             onClick={() => {
               if (!row.userId) return;
@@ -123,21 +129,31 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
       {
         id: 'paymentMethod',
         label: 'Payment Method',
-        width: 180,
+        width: 210,
         stickyLeft: true,
         cellSx: {
           whiteSpace: 'normal',
           overflow: 'hidden',
-          maxWidth: 180,
+          maxWidth: 210,
           verticalAlign: 'middle',
         },
         filter: ctx.selectFilter('mid', ctx.midOptions),
-        render: (row) => <PaymentMethodCell row={row} compact={ctx.compactRows} />,
+        render: (row) => (
+          <PaymentMethodCell
+            row={row}
+            compact={ctx.compactRows}
+            canUpdateMid={ctx.canUpdateMid}
+            midOptions={ctx.midOptions}
+            midUpdating={ctx.updatingMidId === (row.orderId || '')}
+            onMidChange={ctx.onMidChange}
+          />
+        ),
       },
       {
         id: 'mobile',
         label: 'Mobile No',
-        width: 150,
+        width: 168,
+        cellSx: { overflow: 'hidden', maxWidth: 168 },
         filter: ctx.searchFilter('userMobile', 'Mobile'),
         render: (row) => (
           <MobileCell
@@ -161,9 +177,18 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
       {
         id: 'amount',
         label: 'Amount',
-        width: 90,
+        width: 160,
         filter: ctx.searchFilter('amount', 'Amount'),
-        render: (row) => formatAmount(row.amount ?? 0),
+        cellSx: { whiteSpace: 'normal', maxWidth: 180 },
+        render: (row) => <AmountCell row={row} compact={ctx.compactRows} />,
+      },
+      {
+        id: 'uniqueKey',
+        label: 'Unique Key',
+        width: 140,
+        filter: ctx.searchFilter('uniqueKey', 'Unique key'),
+        cellSx: { whiteSpace: 'normal', maxWidth: 160 },
+        render: (row) => display(row.uniqueKey),
       },
       {
         id: 'empCode',
@@ -209,7 +234,7 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
           'status',
           DEPOSIT_STATUSES.map((s) => ({ value: s, label: s || 'All' })),
         ),
-        render: (row) => display(row.status),
+        render: (row) => <StatusBadge status={row.status} />,
       },
       {
         id: 'lastActivity',
@@ -347,10 +372,10 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
       },
       {
         id: 'updatedBy',
-        label: 'Update By Name',
-        width: 120,
-        render: (row) =>
-          display(typeof row.updatedBy === 'object' ? row.updatedBy?.name : row.updatedBy),
+        label: 'Approved By',
+        width: 140,
+        cellSx: { whiteSpace: 'normal', maxWidth: 150 },
+        render: (row) => <ApprovedByCell row={row} compact={ctx.compactRows} />,
       },
       {
         id: 'reason',
@@ -375,6 +400,8 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
     ctx.searchFilter,
     ctx.selectFilter,
     ctx.midOptions,
+    ctx.updatingMidId,
+    ctx.onMidChange,
     ctx.openEdit,
     ctx.markChecked,
     ctx.load,
@@ -486,13 +513,13 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
       const border = ctx.isLightMode
         ? 'rgba(0, 0, 0, 0.12) !important'
         : isApproved
-          ? 'rgba(255, 159, 10, 0.40) !important'
+          ? 'rgba(255, 159, 10, 0.22) !important'
           : 'rgba(255, 255, 255, 0.10) !important';
       const pendingTighten = isPending
         ? {
             '& td': {
-              py: '2px !important',
-              lineHeight: 1.05,
+              py: '3px !important',
+              lineHeight: 1.1,
             },
           }
         : undefined;
@@ -504,15 +531,14 @@ export function useDepositColumns(ctx: DepositColumnCtx) {
           bgcolor: `${bg} !important`,
           color: `${text} !important`,
           borderColor: border,
-          ...(isPending ? { py: '2px !important', lineHeight: 1.05 } : null),
+          ...(isPending ? { py: '3px !important', lineHeight: 1.1 } : null),
         },
-        // Sticky cells set their own !important fill — keep status tint while frozen.
+        // Sticky must stay opaque (same solid tint) or scrolled cells show through.
         '& td[data-sticky-left="true"]': {
           bgcolor: `${bg} !important`,
           backgroundColor: `${bg} !important`,
+          backgroundImage: 'none !important',
         },
-        '& .MuiTypography-root': { color: 'inherit !important' },
-        '& .MuiIconButton-root': { color: text },
       };
     },
     [ctx.isLightMode],

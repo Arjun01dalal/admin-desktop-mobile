@@ -2,7 +2,12 @@ import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'react-toastify';
 
-import { formatAllotmentTime, isAbortError } from '@astro/shared/dailyAccountReport';
+import {
+  filterDarSubAdminOptions,
+  formatAllotmentTime,
+  formatDarSubAdminOptionTitle,
+  isAbortError,
+} from '@astro/shared/dailyAccountReport';
 import {
   Autocomplete,
   Button,
@@ -365,6 +370,19 @@ export default function MidAllotmentPanel({
                 }
                 getOptionLabel={(option) => option.label}
                 isOptionEqualToValue={(a, b) => a.id === b.id}
+                filterOptions={(options, state) =>
+                  filterDarSubAdminOptions(options, state.inputValue)
+                }
+                renderOption={(props, option) => (
+                  <li {...props} key={option.id}>
+                    <div className={dar.subadmin}>
+                      <span className={dar.subadminName}>
+                        {formatDarSubAdminOptionTitle(option)}
+                      </span>
+                      <span className={dar.subadminId}>{option.id}</span>
+                    </div>
+                  </li>
+                )}
                 renderInput={(params) => (
                   <TextField
                     {...params}
@@ -442,7 +460,22 @@ export default function MidAllotmentPanel({
                     onChange={(_e, value) => setFilterSubAdminId(value?.id || '')}
                     getOptionLabel={(option) => option.label}
                     isOptionEqualToValue={(a, b) => a.id === b.id}
-                    renderInput={(params) => <TextField {...params} label="Filter sub-admin" size="small" />}
+                    filterOptions={(options, state) =>
+                      filterDarSubAdminOptions(options, state.inputValue)
+                    }
+                    renderOption={(props, option) => (
+                      <li {...props} key={option.id}>
+                        <div className={dar.subadmin}>
+                          <span className={dar.subadminName}>
+                            {formatDarSubAdminOptionTitle(option)}
+                          </span>
+                          <span className={dar.subadminId}>{option.id}</span>
+                        </div>
+                      </li>
+                    )}
+                    renderInput={(params) => (
+                      <TextField {...params} label="Filter sub-admin" size="small" />
+                    )}
                   />
                 ) : null}
                 <Button className={dar.btnGhost} variant="outlined" onClick={() => void loadRoster()}>

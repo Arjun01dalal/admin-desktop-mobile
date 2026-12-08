@@ -6,7 +6,9 @@ import {
   matchesCallerHeadName as sharedMatchesCallerHeadName,
   type CallerRow,
 } from './constants';
+import { isPlainCallerRole } from '@astro/shared';
 import { formatAmount } from '@/utils/dates';
+import { getRoleName } from '@/auth/permissions';
 
 export type StoredCallerUser = {
   _id?: string;
@@ -19,6 +21,7 @@ export type StoredCallerUser = {
   extensionId?: string[] | string;
   serverId?: string | number;
   roles?: Record<string, unknown>;
+  accessibleStates?: string[];
 };
 
 export function roundAmt(value: unknown): number | string {
@@ -58,9 +61,10 @@ export function minutesForDate(data: unknown, startDate: string): string {
   return minutes !== undefined ? `${Number(minutes).toFixed(2)} mins` : '-';
 }
 
-export function roleFlags(roleId?: string) {
+export function roleFlags(roleId?: string, roleName?: string) {
   const id = String(roleId || '');
-  const isCaller = CALLER_ROLE_IDS.has(id);
+  const name = roleName ?? getRoleName();
+  const isCaller = CALLER_ROLE_IDS.has(id) || isPlainCallerRole(id, name);
   const isCallerHead = CALLER_HEAD_ROLE_IDS.has(id);
   const isCallerOrHead = isCaller || isCallerHead;
   const isFullAllotment = FULL_ALLOTMENT_ROLE_IDS.has(id);

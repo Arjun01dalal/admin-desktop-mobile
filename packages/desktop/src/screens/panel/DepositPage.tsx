@@ -3,6 +3,9 @@ import type { ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
+import LinkOutlinedIcon from '@mui/icons-material/LinkOutlined';
+import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import {
   Box,
@@ -17,10 +20,12 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { toast } from 'react-toastify';
+import { Permissions } from '@astro/shared';
 import { secureApi } from '@/api/secureClient';
 import { hasPermission, isUserCoinRole } from '@/auth/permissions';
 import { CommonTable } from '@/components/CommonTable';
@@ -50,9 +55,21 @@ import {
 } from '@/screens/panel/deposit/DepositCells';
 import { SettleDialog } from '@/screens/panel/deposit/SettleDialog';
 import { DepositMidDialog, DepositRejectDialog } from '@/screens/panel/deposit/DepositActionDialogs';
+import { BankStatementCustomerDialog } from '@/screens/panel/deposit/BankStatementCustomerDialog';
 import { useDepositColumns } from '@/screens/panel/deposit/useDepositColumns';
 import { type ScannerRow } from '@/screens/panel/deposit/logic';
 import { getCachedEmpCodeNameMap, getEmpCodeNameMap } from '@/utils/empCodeNameCache';
+
+const depositHeaderIconBtnSx = {
+  color: 'text.secondary',
+  border: '1px solid',
+  borderColor: 'divider',
+  bgcolor: 'background.paper',
+  borderRadius: 1.25,
+  width: 34,
+  height: 34,
+  '&:hover': { bgcolor: 'action.hover' },
+} as const;
 
 type RequestType = 'automatic' | 'scannerDeposit';
 
@@ -62,6 +79,7 @@ type ColumnFilters = {
   userMobile: string;
   clientName: string;
   amount: string;
+  uniqueKey: string;
   status: string;
   userState: string;
   userCity: string;
@@ -112,6 +130,7 @@ const EMPTY_FILTERS: ColumnFilters = {
   userMobile: '',
   clientName: '',
   amount: '',
+  uniqueKey: '',
   status: '',
   userState: '',
   userCity: '',
@@ -134,6 +153,7 @@ export function DepositPage() {
   const canShowMobile = hasPermission('show_mobile');
   const canStateWise = hasPermission('State_Wise_Deposit');
   const canUpdateMid = hasPermission('update_deposit_mid');
+  const canShowNotifications = hasPermission(Permissions.show_payment_notification_list);
   /** User & Coin — Deposit list is locked to Pending only (Laxmi parity). */
   const pendingOnly = isUserCoinRole();
   const today = todayIST();
@@ -160,6 +180,7 @@ export function DepositPage() {
   }));
   const [requestType, setRequestType] = useState<RequestType>('automatic');
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [bankStatementOpen, setBankStatementOpen] = useState(false);
   const [mids, setMids] = useState<MidOption[]>([]);
   const [gateways, setGateways] = useState<string[]>([]);
   const [summary, setSummary] = useState<ReturnType<typeof asFundSummary>>({});
@@ -178,6 +199,7 @@ export function DepositPage() {
   /** Compact rows fit ~20-25 deposits on screen without scrolling. */
   const [compactRows, setCompactRows] = useState(true);
   const [midSaving, setMidSaving] = useState(false);
+  const [updatingMidId, setUpdatingMidId] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
   const [editRow, setEditRow] = useState<DepositRow | null>(null);
   const [settleOpen, setSettleOpen] = useState(false);
@@ -218,6 +240,7 @@ export function DepositPage() {
         const n = Number(f.amount.trim());
         filter.amount = Number.isFinite(n) ? n : f.amount.trim();
       }
+      if (f.uniqueKey.trim()) filter.uniqueKey = f.uniqueKey.trim();
       if (f.userState) filter.userState = f.userState;
       if (f.userCity.trim()) filter.userCity = f.userCity.trim();
       if (f.orderId.trim()) filter.orderId = f.orderId.trim();
@@ -529,6 +552,40 @@ export function DepositPage() {
     }
   }, [selectedOrders, midValue, gatewayValue, load]);
 
+  const onMidChange = useCallback(
+    async (row: DepositRow, mid: string) => {
+      const orderId = String(row.orderId || '').trim();
+      if (!orderId) {
+        toast.error('Missing order id');
+        return;
+      }
+      if (!canUpdateMid) return;
+      const match = mids.find((m) => String(m.mid ?? '') === mid);
+      const gatewayName = String(match?.paymentGatewayName || match?.name || '').trim();
+      setUpdatingMidId(orderId);
+      try {
+        const res = await secureApi('deposits.updatePaymentByOrderId', {
+          updates: [
+            {
+              orderId,
+              mid,
+              ...(gatewayName ? { paymentGatewayName: gatewayName } : {}),
+            },
+          ],
+        });
+        if (!res.ok) {
+          toast.error(res.message || 'Failed to update mid');
+          return;
+        }
+        toast.success(res.message || 'Mid updated successfully');
+        void load();
+      } finally {
+        setUpdatingMidId('');
+      }
+    },
+    [canUpdateMid, mids, load],
+  );
+
   const openEdit = useCallback((row: DepositRow) => {
     setSettleRow(row);
     setSettleOpen(true);
@@ -689,6 +746,8 @@ export function DepositPage() {
     searchFilter,
     selectFilter,
     midOptions,
+    updatingMidId,
+    onMidChange,
     openEdit,
     markChecked,
     load,
@@ -800,6 +859,58 @@ export function DepositPage() {
             )}
           </Stack>
           <Stack direction="row" alignItems="center" spacing={1}>
+            <Tooltip title="Bank statement lookup">
+              <IconButton
+                size="small"
+                aria-label="Bank statement customer lookup"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setBankStatementOpen(true);
+                }}
+                sx={depositHeaderIconBtnSx}
+              >
+                <AccountBalanceOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Deposit ↔ Withdrawal links">
+              <IconButton
+                size="small"
+                aria-label="Deposit withdrawal links"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate('/deposit/deposit-withdrawal-links');
+                }}
+                sx={depositHeaderIconBtnSx}
+              >
+                <LinkOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            {canShowNotifications ? (
+              <Tooltip title="Read notifications">
+                <IconButton
+                  size="small"
+                  aria-label="Read notifications"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate('/deposit/app-notifications', {
+                      state: {
+                        startDate: query.startDate,
+                        endDate: query.endDate,
+                      },
+                    });
+                  }}
+                  sx={{
+                    color: '#ed6c02',
+                    border: '1px solid',
+                    borderColor: 'rgba(237,108,2,0.35)',
+                    bgcolor: 'rgba(237,108,2,0.08)',
+                    '&:hover': { bgcolor: 'rgba(237,108,2,0.16)' },
+                  }}
+                >
+                  <NotificationsActiveOutlinedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            ) : null}
             <ToggleButtonGroup
               exclusive
               size="small"
@@ -1239,6 +1350,10 @@ export function DepositPage() {
         }}
         onClose={() => setDownloadOpen(false)}
         onVerified={downloadExcel}
+      />
+      <BankStatementCustomerDialog
+        open={bankStatementOpen}
+        onClose={() => setBankStatementOpen(false)}
       />
     </Box>
   );

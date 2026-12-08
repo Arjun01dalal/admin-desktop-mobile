@@ -751,7 +751,7 @@ export function UpiPaymentsPage() {
               disabled
               value={
                 approveItem
-                  ? `Deposite failure of ${approveItem.userName} through ${approveItem.paymentGatewayName} pay with order id ${approveItem.orderId} and mobile no ${approveItem.userMobile ?? ''}`
+                  ? `Deposite failure of ${approveItem.userName} through ${approveItem.paymentGatewayName} pay with order id ${approveItem.orderId} and mobile no ${maskMobile(approveItem.userMobile ?? '', canShowMobile)}`
                   : ''
               }
             />
