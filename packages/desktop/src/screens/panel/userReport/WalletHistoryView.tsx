@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Box, CircularProgress, Collapse, IconButton, Stack, Typography } from '@mui/material';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { pickLastActivityRaw } from '@astro/shared';
 import { secureApi } from '@/api/secureClient';
 import { isCallerRole, getRoleId, getRoleName } from '@/auth/permissions';
 import { formatAmount, formatLocalDate } from '@/utils/dates';
@@ -133,6 +134,8 @@ function formatReportDate(value: unknown): string {
 
 function pickLastActivity(encrypted?: EncryptedUser | null): unknown {
   if (!encrypted) return null;
+  const fromEngagement = pickLastActivityRaw(encrypted);
+  if (fromEngagement != null) return fromEngagement;
   return (
     encrypted.activeUser ||
     encrypted.lastActivity ||

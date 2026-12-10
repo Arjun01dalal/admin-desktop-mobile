@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, CircularProgress, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined';
 import { toast } from 'react-toastify';
-import { sanitizeGtelPhone } from '@astro/shared';
+import { pickLastActivityRaw, sanitizeGtelPhone } from '@astro/shared';
 import { secureApi } from '@/api/secureClient';
 import { hasPermission } from '@/auth/permissions';
 import { useGtelClickToCall } from '@/screens/panel/gtel/useGtelClickToCall';
@@ -50,8 +50,9 @@ export function CallingBtn({
   const userId = String(item._id || item.userId || item.Dp_ID || '');
   const userName = String(item.name || item.userName || item.username || '').trim();
   const appName = String(item.clientName || item.appName || item.app_name || '').trim();
+  const rawLastActivity = pickLastActivityRaw(item);
   const lastActivity = String(
-    item.activeUser || item.lastActivity || item.last_activity || '',
+    rawLastActivity instanceof Date ? rawLastActivity.toISOString() : (rawLastActivity ?? ''),
   ).trim();
   const phone = sanitizeGtelPhone(mobile);
   const calling = isCalling(mobile);
@@ -108,7 +109,19 @@ export function CallingBtn({
                 disabled={calling}
                 onClick={(e) => {
                   e.stopPropagation();
-                  void startC2c(mobile, userId || undefined);
+                  void startC2c({
+                    phoneNumber: mobile,
+                    userId: userId || undefined,
+                    userName: userName || undefined,
+                    appName: appName || undefined,
+                    lastActivity: lastActivity || undefined,
+                    balance: (item.balance ?? item.walletBalance) as string | number | undefined,
+                    bonusBalance: (item.bonusWalletBalance ?? item.bonusBalance) as
+                      | string
+                      | number
+                      | undefined,
+                    source: 'Manual',
+                  });
                 }}
                 sx={{ ...gtelIconBtnSx, width: 28, height: 28, p: 0.35 }}
               >

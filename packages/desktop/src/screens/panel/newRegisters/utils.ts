@@ -1,3 +1,4 @@
+import { pickLastActivityRaw } from '@astro/shared';
 import { formatDisplayDate, formatDisplayTime } from '@/utils/dates';
 import type { NestedCaller, UserRow } from './types';
 
@@ -36,13 +37,7 @@ function asDateInput(raw: unknown): unknown {
 }
 
 export function pickLastActivity(row: UserRow): string {
-  const raw = firstDefined(
-    row.activeUser,
-    (row as { lastActivity?: unknown }).lastActivity,
-    (row as { lastActive?: unknown }).lastActive,
-    (row as { last_activity?: unknown }).last_activity,
-    (row as { lastLogin?: unknown }).lastLogin,
-  );
+  const raw = pickLastActivityRaw(row);
   if (raw == null) return '-';
   const value = asDateInput(raw);
   const date = formatDisplayDate(value);

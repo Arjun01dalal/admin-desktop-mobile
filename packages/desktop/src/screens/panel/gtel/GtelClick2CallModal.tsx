@@ -51,20 +51,38 @@ function MetaRow({
   onClick?: () => void;
 }) {
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Typography fontSize={9} color="text.secondary" fontWeight={700} letterSpacing={0.3}>
+    <Box
+      sx={{
+        minWidth: 0,
+        px: 1,
+        py: 0.65,
+        borderRadius: 1.5,
+        border: '1px solid',
+        borderColor: 'divider',
+        bgcolor: (t) =>
+          t.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+      }}
+    >
+      <Typography
+        fontSize={9}
+        color="text.secondary"
+        fontWeight={700}
+        letterSpacing={0.4}
+        sx={{ textTransform: 'uppercase' }}
+      >
         {label}
       </Typography>
       <Typography
-        fontSize={11}
+        fontSize={11.5}
         fontWeight={700}
         noWrap
+        title={typeof value === 'string' || typeof value === 'number' ? String(value) : undefined}
         onClick={onClick}
         sx={{
+          mt: 0.15,
           color: danger ? 'error.main' : onClick ? 'primary.main' : 'text.primary',
           cursor: onClick ? 'pointer' : 'default',
           textDecoration: onClick ? 'underline' : 'none',
-          wordBreak: 'break-all',
         }}
       >
         {value}
@@ -88,7 +106,7 @@ export function GtelClick2CallModal({ target, onClose, onEnded }: Props) {
           right: 16,
           bottom: 16,
           zIndex: GTEL_Z.dock,
-          width: showHangupForm ? 360 : 300,
+          width: showHangupForm ? 380 : 350,
           maxWidth: 'calc(100vw - 32px)',
           borderRadius: 2.5,
           border: '1px solid',
@@ -203,10 +221,18 @@ export function GtelClick2CallModal({ target, onClose, onEnded }: Props) {
           >
             <MetaRow
               label="DP ID"
-              value={call.dpId || '—'}
+              value={call.dpId || '-'}
               onClick={call.dpId ? () => setReportOpen(true) : undefined}
             />
-            <MetaRow label="CX Name" value={call.cxName} />
+            <MetaRow label="Name" value={call.cxName || '-'} />
+            <MetaRow
+              label="Last Activity"
+              value={
+                call.lastActivity
+                  ? formatDisplayDate(call.lastActivity) || call.lastActivity
+                  : '-'
+              }
+            />
             <MetaRow
               label="Balance"
               value={formatGtelBalanceDisplay(call.balanceRaw)}
@@ -217,19 +243,11 @@ export function GtelClick2CallModal({ target, onClose, onEnded }: Props) {
               value={formatGtelBalanceDisplay(call.bonusRaw)}
               danger={isNegativeGtelBalance(call.bonusRaw)}
             />
-            {call.appName || call.lastActivity ? (
-              <Box sx={{ gridColumn: '1 / -1' }}>
-                <Typography fontSize={9} color="text.secondary" fontWeight={700}>
-                  App · Last activity
-                </Typography>
-                <Typography fontSize={11} fontWeight={600} noWrap>
-                  {call.appName || '—'}
-                  {call.lastActivity
-                    ? ` · ${formatDisplayDate(call.lastActivity) || call.lastActivity}`
-                    : ''}
-                </Typography>
-              </Box>
-            ) : null}
+            <MetaRow label="App Name" value={call.appName || '-'} />
+            <MetaRow label="Phone" value={call.phoneDisplay || '-'} />
+            <MetaRow label="Extension" value={call.extension || '-'} />
+            <MetaRow label="Call ID" value={call.callId || '-'} />
+            <MetaRow label="Call Timing" value={formatGtelCallElapsed(call.elapsed)} />
           </Box>
         ) : null}
 

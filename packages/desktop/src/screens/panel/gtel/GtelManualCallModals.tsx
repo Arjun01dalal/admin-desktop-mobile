@@ -18,7 +18,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { maskGtelPhone, sanitizeGtelPhone } from '@astro/shared';
+import { maskGtelPhone, pickLastActivityRaw, sanitizeGtelPhone } from '@astro/shared';
 import { appCodeForName } from '@/constants/clientNames';
 import { secureApi } from '@/api/secureClient';
 import { display } from '@/screens/panel/shared';
@@ -141,9 +141,10 @@ export function GtelManualCallModals({ open, onClose, onCalled }: Props) {
           userId: userId || undefined,
           userName: String(user?.name || user?.userName || user?.username || ''),
           appName: String(user?.clientName || ''),
-          lastActivity: String(
-            user?.lastActivity || user?.last_activity || user?.activeUser || user?.active_user || '',
-          ),
+          lastActivity: (() => {
+            const raw = pickLastActivityRaw(user);
+            return String(raw instanceof Date ? raw.toISOString() : (raw ?? '')).trim();
+          })(),
           balance: user?.balance ?? user?.walletBalance,
           bonusBalance: user?.bonusWalletBalance ?? user?.bonusBalance,
           source: 'Manual',

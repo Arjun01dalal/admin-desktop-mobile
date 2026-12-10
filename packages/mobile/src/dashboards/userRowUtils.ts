@@ -1,4 +1,5 @@
 /** User-row field pickers — port of desktop screens/panel/newRegisters/utils.ts. */
+import { pickLastActivityRaw } from '@astro/shared';
 import { formatDisplayDate, formatDisplayTime } from '../utils/dates';
 
 export type UserRow = Record<string, unknown>;
@@ -38,13 +39,7 @@ function asDateInput(raw: unknown): unknown {
 }
 
 export function pickLastActivity(row: UserRow): string {
-  const raw = firstDefined(
-    row.activeUser,
-    row.lastActivity,
-    row.lastActive,
-    row.last_activity,
-    row.lastLogin,
-  );
+  const raw = pickLastActivityRaw(row);
   if (raw == null) return '-';
   const value = asDateInput(raw);
   const date = formatDisplayDate(value);

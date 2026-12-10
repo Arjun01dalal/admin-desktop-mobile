@@ -391,6 +391,8 @@ export function useGtelActiveCall({ target, onClose, onEnded }: Args): GtelActiv
       : '**********',
     cxName: String(active?.userName || target.userName || '').trim() || '—',
     dpId: String(active?.userId || target.userId || '').trim(),
+    appName: String(active?.appName || target.appName || '').trim(),
+    lastActivity: String(active?.lastActivity || target.lastActivity || '').trim(),
     balanceRaw: active?.balance ?? target.balance,
     bonusRaw: active?.bonusBalance ?? target.bonusBalance,
     callId,

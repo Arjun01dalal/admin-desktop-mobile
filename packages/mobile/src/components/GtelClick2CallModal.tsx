@@ -436,17 +436,23 @@ export function GtelClick2CallModal({
                   numberOfLines={1}
                   onPress={onOpenReport && dpId ? openDpReport : undefined}
                 >
-                  {dpId || '—'}
+                  {dpId || '-'}
                 </Text>
               </View>
               <View style={styles.metaCell}>
-                <Text style={styles.metaLabel}>CX Name</Text>
+                <Text style={styles.metaLabel}>NAME</Text>
                 <Text style={styles.metaValue} numberOfLines={1}>
-                  {cxName}
+                  {cxName || '-'}
                 </Text>
               </View>
               <View style={styles.metaCell}>
-                <Text style={styles.metaLabel}>Balance</Text>
+                <Text style={styles.metaLabel}>LAST ACTIVITY</Text>
+                <Text style={styles.metaValue} numberOfLines={1}>
+                  {lastActivity ? formatDisplayDate(lastActivity) || lastActivity : '-'}
+                </Text>
+              </View>
+              <View style={styles.metaCell}>
+                <Text style={styles.metaLabel}>BALANCE</Text>
                 <Text
                   style={[
                     styles.metaValue,
@@ -458,7 +464,7 @@ export function GtelClick2CallModal({
                 </Text>
               </View>
               <View style={styles.metaCell}>
-                <Text style={styles.metaLabel}>Bonus Balance</Text>
+                <Text style={styles.metaLabel}>BONUS BALANCE</Text>
                 <Text
                   style={[
                     styles.metaValue,
@@ -471,17 +477,36 @@ export function GtelClick2CallModal({
                   {formatGtelBalanceDisplay(active?.bonusBalance)}
                 </Text>
               </View>
-              {appName || lastActivity ? (
-                <View style={[styles.metaCell, { width: '100%' }]}>
-                  <Text style={styles.metaLabel}>App · Last activity</Text>
-                  <Text style={styles.metaValue} numberOfLines={1}>
-                    {appName || '—'}
-                    {lastActivity
-                      ? ` · ${formatDisplayDate(lastActivity) || lastActivity}`
-                      : ''}
-                  </Text>
-                </View>
-              ) : null}
+              <View style={styles.metaCell}>
+                <Text style={styles.metaLabel}>APP NAME</Text>
+                <Text style={styles.metaValue} numberOfLines={1}>
+                  {appName || '-'}
+                </Text>
+              </View>
+              <View style={styles.metaCell}>
+                <Text style={styles.metaLabel}>PHONE</Text>
+                <Text style={styles.metaValue} numberOfLines={1}>
+                  {phoneDisplay || '-'}
+                </Text>
+              </View>
+              <View style={styles.metaCell}>
+                <Text style={styles.metaLabel}>EXTENSION</Text>
+                <Text style={styles.metaValue} numberOfLines={1}>
+                  {extension || '-'}
+                </Text>
+              </View>
+              <View style={styles.metaCell}>
+                <Text style={styles.metaLabel}>CALL ID</Text>
+                <Text style={styles.metaValue} numberOfLines={1}>
+                  {callId || '-'}
+                </Text>
+              </View>
+              <View style={styles.metaCell}>
+                <Text style={styles.metaLabel}>CALL TIMING</Text>
+                <Text style={styles.metaValue} numberOfLines={1}>
+                  {formatGtelCallElapsed(elapsed)}
+                </Text>
+              </View>
             </View>
           ) : null}
 

@@ -52,6 +52,7 @@ export * from './fundsRequest';
 export * from './automationBotCalls';
 export * from './playedTodayYesterday';
 export * from './gtelCalls';
+export * from './lastActivity';
 export * from './gtelCallerDashboard';
 export * from './callerBreak';
 export * from './appNotifications';

@@ -1,3 +1,4 @@
+import { pickLastActivityRaw } from '@astro/shared';
 import type { SecureAction } from '@/api/secureActions';
 import { asList, display } from '@/screens/panel/shared';
 import { dateTime, formatDisplayDate, formatDisplayTime } from '@/utils/dates';
@@ -578,13 +579,7 @@ function asDateInput(raw: unknown): unknown {
 }
 
 export function pickLastActivity(row: UserRow): string {
-  const raw = firstDefined(
-    row.activeUser,
-    row.lastActivity,
-    row.lastActive,
-    row.last_activity,
-    row.lastLogin,
-  );
+  const raw = pickLastActivityRaw(row);
   if (raw == null) return '-';
   const value = asDateInput(raw);
   const date = formatDisplayDate(value);

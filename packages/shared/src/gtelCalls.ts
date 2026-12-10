@@ -5,6 +5,7 @@
  */
 
 import { CALLER_ROLE_IDS } from './callerRoles';
+import { pickLastActivityRaw } from './lastActivity';
 import { hasPermission, Permissions, type PermissionUser } from './permissions';
 
 export type GtelCall = {
@@ -462,7 +463,11 @@ export function getGtelUserEmpCode(call: GtelCall): string {
 }
 
 export function getGtelLastActivityRaw(call: GtelCall): string {
+  const fromUser = pickLastActivityRaw(call.user);
+  const fromCall = pickLastActivityRaw(call);
   return gtelDisplay(
+    fromUser instanceof Date ? fromUser.toISOString() : fromUser,
+    fromCall instanceof Date ? fromCall.toISOString() : fromCall,
     call.user?.lastActivity,
     call.user?.last_activity,
     call.user?.activeUser,
