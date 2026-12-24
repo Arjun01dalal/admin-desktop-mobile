@@ -38,7 +38,8 @@ export function getBackPath(pathname: string): string | null {
   if (
     pathname === '/balance-f' ||
     pathname === '/total-bonus-users-p' ||
-    pathname === '/registered-users'
+    pathname === '/registered-users' ||
+    pathname === '/web-registered-users'
   ) {
     return '/dashboard';
   }

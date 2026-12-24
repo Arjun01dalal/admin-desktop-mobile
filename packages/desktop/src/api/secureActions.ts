@@ -62,6 +62,7 @@ export const SECURE_ACTIONS = [
   'users.getAllBonus',
   'users.registeredUser',
   'users.registeredUsersReport',
+  'users.webRegisteredUsers',
   'users.blockUnblock',
   'users.sendBlockOtp',
   'users.sendWalletOtp',

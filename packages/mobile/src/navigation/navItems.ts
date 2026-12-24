@@ -608,6 +608,7 @@ export const PANEL_PATHS = new Set<string>([
   '/balance-f',
   '/total-bonus-users-p',
   '/registered-users',
+  '/web-registered-users',
   '/liveMatchTotal',
   '/masterLiveMatchTotal',
   '/bothLiveMatchTotal',

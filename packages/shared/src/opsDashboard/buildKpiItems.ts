@@ -1,4 +1,5 @@
 import { PLAY_FILTERS } from '../playedTodayYesterday';
+import { WEB_REGISTERED_USERS_HREF } from '../webRegisteredUsers';
 import { floorNum, pickNum, toNum } from './mergeMetrics';
 import type { DashboardMode, KpiItem, OpsDashboardBundle } from './types';
 
@@ -132,6 +133,8 @@ export function buildKpiItems(
       id: 'regWebToday',
       label: 'Total Registered Users Web Today',
       value: floorNum(s.totalTodayRegisterUsersOfWeb),
+      href: WEB_REGISTERED_USERS_HREF,
+      state: dateState,
     },
     {
       id: 'regAppToday',
@@ -177,17 +180,6 @@ export function buildKpiItems(
       id: 'ftdCount',
       label: 'FTD Count',
       value: floorNum(dc.ftdCount),
-    },
-    {
-      id: 'stdAmount',
-      label: 'STD Amount',
-      value: floorNum(dc.stdAmount),
-      prefix: '₹',
-    },
-    {
-      id: 'stdCount',
-      label: 'STD Count',
-      value: floorNum(dc.stdCount),
     },
     {
       id: 'depositCount',

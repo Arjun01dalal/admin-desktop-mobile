@@ -132,6 +132,7 @@ import {
   BalanceUsersPage,
   BonusBalanceUsersPage,
   RegisteredUsersAppPage,
+  WebRegisteredUsersPage,
 } from '@/app/panelLazyPages';
 
 type Props = {
@@ -181,6 +182,7 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
             <Route path="/balance-f" element={<BalanceUsersPage />} />
             <Route path="/total-bonus-users-p" element={<BonusBalanceUsersPage />} />
             <Route path="/registered-users" element={<RegisteredUsersAppPage />} />
+            <Route path="/web-registered-users" element={<WebRegisteredUsersPage />} />
             <Route path="/house-games" element={<HouseGamesPage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/customer-count" element={<LeaderboardCustomerCountPage />} />

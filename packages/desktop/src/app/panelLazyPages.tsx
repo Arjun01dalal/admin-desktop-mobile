@@ -413,6 +413,10 @@ const RegisteredUsersAppPage = lazyNamed(
   () => import('@/screens/panel/dashboards/DashboardUsersListPage'),
   'RegisteredUsersAppPage',
 );
+const WebRegisteredUsersPage = lazyNamed(
+  () => import('@/screens/panel/dashboards/WebRegisteredUsersPage'),
+  'WebRegisteredUsersPage',
+);
 
 export {
   WelcomePage,
@@ -539,4 +543,5 @@ export {
   BalanceUsersPage,
   BonusBalanceUsersPage,
   RegisteredUsersAppPage,
+  WebRegisteredUsersPage,
 };

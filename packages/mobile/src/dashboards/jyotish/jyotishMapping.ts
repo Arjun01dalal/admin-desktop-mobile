@@ -43,12 +43,18 @@ export const FILTER_BY_MAP = [
 
 export const DEFAULT_PROVIDER_FILTER: ProviderFilter = 'Ashwini';
 
+/** Hidden from Dashboard Filter By — cards for these providers are not shown. */
+const HIDDEN_DASHBOARD_FILTER_ORIGINALS = new Set(['WCO', 'Jetfair', 'Plutus Gaming']);
+
 export const PROVIDER_FILTER_META: ReadonlyArray<{
   name: ProviderFilter;
   original: string;
-}> = FILTER_BY_MAP.map((m) => ({ name: m.jyotish, original: m.original }));
+}> = FILTER_BY_MAP.filter((m) => !HIDDEN_DASHBOARD_FILTER_ORIGINALS.has(m.original)).map((m) => ({
+  name: m.jyotish,
+  original: m.original,
+}));
 
-export const PROVIDER_FILTERS: ProviderFilter[] = FILTER_BY_MAP.map((m) => m.jyotish);
+export const PROVIDER_FILTERS: ProviderFilter[] = PROVIDER_FILTER_META.map((m) => m.name);
 
 export function providerDetailsTitle(name: ProviderFilter): string {
   return `${name} Details`;

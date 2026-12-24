@@ -382,6 +382,13 @@ module.exports = {
     encryptRequest: true,
     decryptResponse: true,
   },
+  /** Dashboard KPI — Total Registered Users Web Today. */
+  'users.webRegisteredUsers': {
+    method: 'POST',
+    path: '/User/web-registered-users',
+    encryptRequest: true,
+    decryptResponse: true,
+  },
   'users.blockUnblock': {
     method: 'POST',
     path: '/User/blockAndUnblockUser',
@@ -1012,7 +1019,7 @@ module.exports = {
     decryptResponse: true,
   },
   'depositEligibility.setPnlConfig': {
-    method: 'PUT',
+    method: 'POST',
     path: '/User/deposit-eligibility-config',
     encryptRequest: true,
     decryptResponse: true,

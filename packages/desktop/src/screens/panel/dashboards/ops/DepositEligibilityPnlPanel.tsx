@@ -1,6 +1,6 @@
 /**
  * Dashboard control for deposit eligibility PnL gate.
- * GET/PUT /User/deposit-eligibility-config
+ * GET/POST /User/deposit-eligibility-config
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
@@ -24,6 +24,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { toast } from 'react-toastify';
 import {
+  DEPOSIT_ELIGIBILITY_PNL_DEFAULT,
   DEPOSIT_ELIGIBILITY_PNL_PRESETS,
   buildDepositEligibilityPnlPayload,
   formatPnlThresholdLabel,
@@ -33,11 +34,7 @@ import {
 import { secureApi } from '@/api/secureClient';
 import { orangeBtnSx } from '@/screens/panel/transactions/shared';
 
-const DEFAULT_CONFIG: DepositEligibilityPnlConfig = {
-  enabled: false,
-  pnlThreshold: 250_000,
-  skipPnlForSattaMatkaPlayers: false,
-};
+const DEFAULT_CONFIG = DEPOSIT_ELIGIBILITY_PNL_DEFAULT;
 
 const secondaryBtnSx = {
   ...orangeBtnSx,
@@ -50,6 +47,11 @@ const secondaryBtnSx = {
   },
 } as const;
 
+function parseNonNegativeInt(raw: string): number {
+  const n = Number(String(raw).replace(/,/g, '').trim());
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : NaN;
+}
+
 export function DepositEligibilityPnlPanel() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -58,12 +60,16 @@ export function DepositEligibilityPnlPanel() {
   const [draftEnabled, setDraftEnabled] = useState(DEFAULT_CONFIG.enabled);
   const [draftSkipSatta, setDraftSkipSatta] = useState(DEFAULT_CONFIG.skipPnlForSattaMatkaPlayers);
   const [draftThreshold, setDraftThreshold] = useState(String(DEFAULT_CONFIG.pnlThreshold));
+  const [draftSattaDays, setDraftSattaDays] = useState(String(DEFAULT_CONFIG.daysForSattaMatkaPlayers));
+  const [draftOtherDays, setDraftOtherDays] = useState(String(DEFAULT_CONFIG.daysForOtherUsers));
 
   const applyParsed = useCallback((parsed: DepositEligibilityPnlConfig) => {
     setConfig(parsed);
     setDraftEnabled(parsed.enabled);
     setDraftSkipSatta(parsed.skipPnlForSattaMatkaPlayers);
     setDraftThreshold(String(parsed.pnlThreshold));
+    setDraftSattaDays(String(parsed.daysForSattaMatkaPlayers));
+    setDraftOtherDays(String(parsed.daysForOtherUsers));
   }, []);
 
   const load = useCallback(async () => {
@@ -90,6 +96,8 @@ export function DepositEligibilityPnlPanel() {
     setDraftEnabled(config.enabled);
     setDraftSkipSatta(config.skipPnlForSattaMatkaPlayers);
     setDraftThreshold(String(config.pnlThreshold));
+    setDraftSattaDays(String(config.daysForSattaMatkaPlayers));
+    setDraftOtherDays(String(config.daysForOtherUsers));
     setOpen(true);
   };
 
@@ -98,36 +106,54 @@ export function DepositEligibilityPnlPanel() {
     setOpen(false);
   };
 
-  const parsedDraftThreshold = useMemo(() => {
-    const n = Number(String(draftThreshold).replace(/,/g, '').trim());
-    return Number.isFinite(n) ? Math.max(0, Math.round(n)) : NaN;
-  }, [draftThreshold]);
+  const parsedDraftThreshold = useMemo(
+    () => parseNonNegativeInt(draftThreshold),
+    [draftThreshold],
+  );
+  const parsedSattaDays = useMemo(() => parseNonNegativeInt(draftSattaDays), [draftSattaDays]);
+  const parsedOtherDays = useMemo(() => parseNonNegativeInt(draftOtherDays), [draftOtherDays]);
+  const daysInvalid = !Number.isFinite(parsedSattaDays) || !Number.isFinite(parsedOtherDays);
+  const thresholdInvalid = !Number.isFinite(parsedDraftThreshold);
 
   const dirty = useMemo(() => {
-    if (!Number.isFinite(parsedDraftThreshold)) return true;
+    if (thresholdInvalid || daysInvalid) return true;
     return (
       draftEnabled !== config.enabled ||
       draftSkipSatta !== config.skipPnlForSattaMatkaPlayers ||
-      parsedDraftThreshold !== config.pnlThreshold
+      parsedDraftThreshold !== config.pnlThreshold ||
+      parsedSattaDays !== config.daysForSattaMatkaPlayers ||
+      parsedOtherDays !== config.daysForOtherUsers
     );
   }, [
+    config.daysForOtherUsers,
+    config.daysForSattaMatkaPlayers,
     config.enabled,
     config.pnlThreshold,
     config.skipPnlForSattaMatkaPlayers,
+    daysInvalid,
     draftEnabled,
     draftSkipSatta,
     parsedDraftThreshold,
+    parsedOtherDays,
+    parsedSattaDays,
+    thresholdInvalid,
   ]);
 
   const save = async () => {
-    if (!Number.isFinite(parsedDraftThreshold)) {
+    if (thresholdInvalid) {
       toast.error('Enter a valid PnL threshold');
+      return;
+    }
+    if (daysInvalid) {
+      toast.error('Enter valid lookback days');
       return;
     }
     const next: DepositEligibilityPnlConfig = {
       enabled: draftEnabled,
       pnlThreshold: parsedDraftThreshold,
       skipPnlForSattaMatkaPlayers: draftSkipSatta,
+      daysForSattaMatkaPlayers: parsedSattaDays,
+      daysForOtherUsers: parsedOtherDays,
     };
     setSaving(true);
     try {
@@ -219,6 +245,18 @@ export function DepositEligibilityPnlPanel() {
                       }
                       sx={{ fontWeight: 700 }}
                     />
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={`Satta/Matka ${config.daysForSattaMatkaPlayers}d`}
+                      sx={{ fontWeight: 700 }}
+                    />
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={`Others ${config.daysForOtherUsers}d`}
+                      sx={{ fontWeight: 700 }}
+                    />
                   </>
                 )}
               </Stack>
@@ -268,6 +306,7 @@ export function DepositEligibilityPnlPanel() {
                 {config.enabled ? 'Enabled' : 'Disabled'} ·{' '}
                 {formatPnlThresholdLabel(config.pnlThreshold)}
                 {config.skipPnlForSattaMatkaPlayers ? ' · Skip Satta/Matka' : ''}
+                {` · Satta/Matka ${config.daysForSattaMatkaPlayers}d · Others ${config.daysForOtherUsers}d`}
               </Typography>
             </Box>
 
@@ -322,10 +361,11 @@ export function DepositEligibilityPnlPanel() {
               value={draftThreshold}
               onChange={(e) => setDraftThreshold(e.target.value.replace(/[^\d]/g, ''))}
               disabled={saving}
+              error={thresholdInvalid}
               helperText={
-                Number.isFinite(parsedDraftThreshold)
-                  ? formatPnlThresholdLabel(parsedDraftThreshold)
-                  : 'Enter amount in rupees'
+                thresholdInvalid
+                  ? 'Enter amount in rupees'
+                  : formatPnlThresholdLabel(parsedDraftThreshold)
               }
               InputProps={{
                 startAdornment: (
@@ -335,6 +375,31 @@ export function DepositEligibilityPnlPanel() {
                 ),
               }}
             />
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <TextField
+                label="Days for Satta / Matka players"
+                size="small"
+                fullWidth
+                value={draftSattaDays}
+                onChange={(e) => setDraftSattaDays(e.target.value.replace(/[^\d]/g, ''))}
+                disabled={saving}
+                error={!Number.isFinite(parsedSattaDays)}
+                helperText="Lookback days for satta/matka players"
+                inputProps={{ min: 0, inputMode: 'numeric' }}
+              />
+              <TextField
+                label="Days for other users"
+                size="small"
+                fullWidth
+                value={draftOtherDays}
+                onChange={(e) => setDraftOtherDays(e.target.value.replace(/[^\d]/g, ''))}
+                disabled={saving}
+                error={!Number.isFinite(parsedOtherDays)}
+                helperText="Lookback days for other users"
+                inputProps={{ min: 0, inputMode: 'numeric' }}
+              />
+            </Stack>
 
             <Box>
               <Typography variant="caption" color="text.secondary" fontWeight={700}>
@@ -367,7 +432,7 @@ export function DepositEligibilityPnlPanel() {
           <Button
             variant="contained"
             onClick={() => void save()}
-            disabled={saving || !dirty || !Number.isFinite(parsedDraftThreshold)}
+            disabled={saving || !dirty || thresholdInvalid || daysInvalid}
             sx={orangeBtnSx}
             startIcon={saving ? <CircularProgress size={14} color="inherit" /> : undefined}
           >

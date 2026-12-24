@@ -71,7 +71,6 @@ export function OpsDashboardScreen({ mode }: { mode: DashboardMode }) {
 
   const [selectedLudoGame, setSelectedLudoGame] = useState('All');
   const [selectedIndianDiva, setSelectedIndianDiva] = useState('All');
-  const [selectedPlutus, setSelectedPlutus] = useState('All');
   const [ludoModalOpen, setLudoModalOpen] = useState(false);
   const [ludoModalAction, setLudoModalAction] = useState<LudoModalAction>(null);
 
@@ -96,13 +95,11 @@ export function OpsDashboardScreen({ mode }: { mode: DashboardMode }) {
         {
           selectedLudoGame,
           selectedIndianDiva,
-          selectedPlutus,
           onLudoGameChange: (value) => {
             setSelectedLudoGame(value);
             void reloadLudo(value);
           },
           onIndianDivaChange: setSelectedIndianDiva,
-          onPlutusChange: setSelectedPlutus,
           onLudoUpdate: () => {
             setLudoModalAction('update');
             setLudoModalOpen(true);
@@ -166,7 +163,6 @@ export function OpsDashboardScreen({ mode }: { mode: DashboardMode }) {
       navigation,
       selectedLudoGame,
       selectedIndianDiva,
-      selectedPlutus,
       reloadLudo,
       applied.startDate,
       applied.endDate,

@@ -40,6 +40,7 @@ const DETAIL_PERMISSION_BY_PATH: Readonly<Record<string, Permission>> = {
   '/balance-f': Permissions.View_Dashboard,
   '/total-bonus-users-p': Permissions.View_Dashboard,
   '/registered-users': Permissions.View_Dashboard,
+  '/web-registered-users': Permissions.View_Dashboard,
   '/users': Permissions.View_Users,
   '/gateway-eligible-users': Permissions.View_Users,
   '/todays-active': Permissions.todays_active,
@@ -201,6 +202,16 @@ export const PANEL_DETAIL_ROUTES: PanelDetailRoute[] = [
       return function RegisteredUsers() {
         return <DashboardUsersListScreen kind="registered" />;
       };
+    }),
+  },
+  {
+    path: '/web-registered-users',
+    title: 'Registered Users Web Today',
+    getComponent: lazyOnce('/web-registered-users', () => {
+      const {
+        WebRegisteredUsersScreen,
+      } = require('../screens/dashboards/details/WebRegisteredUsersScreen');
+      return WebRegisteredUsersScreen;
     }),
   },
   {

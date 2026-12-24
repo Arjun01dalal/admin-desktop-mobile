@@ -29,10 +29,8 @@ function qtechPayload(qtech: Record<string, unknown>) {
 export type GameCardState = {
   selectedLudoGame: string;
   selectedIndianDiva: string;
-  selectedPlutus: string;
   onLudoGameChange: (value: string) => void;
   onIndianDivaChange: (value: string) => void;
-  onPlutusChange: (value: string) => void;
   onLudoUpdate?: () => void;
   onLudoUpdateRtp?: () => void;
   onLudoPlayerWiseRtp?: () => void;
@@ -173,7 +171,6 @@ export function buildProviderCards(
       toNum(ludo.ggr);
 
   const selectedDiva = games?.selectedIndianDiva ?? 'All';
-  const selectedPlutus = games?.selectedPlutus ?? 'All';
   const selectedLudo = games?.selectedLudoGame ?? 'All';
 
   const divaOptions = [
@@ -182,10 +179,6 @@ export function buildProviderCards(
       value: name,
       label: name,
     })),
-  ];
-  const plutusOptions = [
-    { value: 'All', label: 'All' },
-    ...gameNames(bundle.plutus).map((name) => ({ value: name, label: name })),
   ];
   const ludoOptions = [{ value: 'All', label: 'All' }, ...(bundle.ludoGameOptions || [])];
 
@@ -283,35 +276,6 @@ export function buildProviderCards(
       ],
     },
     {
-      id: 'wco',
-      title: 'Vakra Details',
-      filters: ['Ashwini', 'Chandra', 'Vakra'],
-      showOnVip: true,
-      loading,
-      href: '/game-activity',
-      state: { ...dateState, type: 'Wco' },
-      activeCustomerCount: activeCount(active, 'wco', 'wacs'),
-      activeCustomerKey: 'wco',
-      rows: [
-        row('Total Bet Amount', wco.totalBetAmount),
-        row('Total GGR', toNum(wco.totalBetAmount) - toNum(wco.totalWinAmount)),
-        row(
-          'Provider GGR',
-          toNum(wco.totalBetAmount) - toNum(wco.totalWinAmount) - toNum(wco.commissionAmount),
-        ),
-        row('Commission', wco.commissionAmount),
-        row('Total Bets', wco.totalBets),
-        row('Total Win Amount', wco.totalWinAmount),
-        row('Total Wins', wco.totalWins),
-        {
-          label: metricJyotishLabel('Net RTP'),
-          value: Number.isFinite(toNum(wco.netRTP ?? wco.net_rtp ?? wco.netRtp))
-            ? toNum(wco.netRTP ?? wco.net_rtp ?? wco.netRtp).toFixed(2)
-            : '0.00',
-        },
-      ],
-    },
-    {
       id: 'satta',
       title: 'Shatabhisha Details',
       filters: ['Ashwini', 'Shatabhisha'],
@@ -380,26 +344,6 @@ export function buildProviderCards(
       ],
     },
     {
-      id: 'jetfair',
-      title: 'Jyeshtha Details',
-      filters: ['Ashwini', 'Exaltation', 'Jyeshtha'],
-      showOnVip: true,
-      loading,
-      href: '/falconRateManagement',
-      search: rateSearch('jetfair'),
-      state: rateState('jetfair'),
-      activeCustomerCount: activeCount(active, 'jetfair'),
-      activeCustomerKey: 'jetfair',
-      activeCustomerLabel: 'Total Played Player',
-      rows: [
-        row('Payin', jetfair.payin),
-        row('Payout', jetfair.payout),
-        row('Net P/L', jetfair.netpl ?? toNum(jetfair.payin) - toNum(jetfair.payout)),
-        row('Commission', jetfair.commissionAmount),
-        row('Profit', toNum(jetfair.commissionAmount) + toNum(jetfair.netpl)),
-      ],
-    },
-    {
       id: 'falcon',
       title: 'Phalguni Details',
       filters: ['Ashwini', 'Exaltation', 'Phalguni'],
@@ -449,17 +393,6 @@ export function buildProviderCards(
       selectOptions: divaOptions,
       onSelectChange: games?.onIndianDivaChange,
       rows: buildGameMetricRows(bundle.indianDiva, selectedDiva),
-    },
-    {
-      id: 'plutus',
-      title: selectedPlutus !== 'All' ? `Pushya Details - ${selectedPlutus}` : 'Pushya Details',
-      filters: ['Ashwini', 'Pushya'],
-      showOnVip: false,
-      loading,
-      selectValue: selectedPlutus,
-      selectOptions: plutusOptions,
-      onSelectChange: games?.onPlutusChange,
-      rows: buildGameMetricRows(bundle.plutus, selectedPlutus),
     },
   ];
 

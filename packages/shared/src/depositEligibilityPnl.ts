@@ -1,9 +1,19 @@
-/** Deposit eligibility PnL config — GET/PUT /User/deposit-eligibility-config */
+/** Deposit eligibility PnL config — GET/POST /User/deposit-eligibility-config */
 
 export type DepositEligibilityPnlConfig = {
   enabled: boolean;
   pnlThreshold: number;
   skipPnlForSattaMatkaPlayers: boolean;
+  daysForSattaMatkaPlayers: number;
+  daysForOtherUsers: number;
+};
+
+export const DEPOSIT_ELIGIBILITY_PNL_DEFAULT: DepositEligibilityPnlConfig = {
+  enabled: false,
+  pnlThreshold: 250_000,
+  skipPnlForSattaMatkaPlayers: false,
+  daysForSattaMatkaPlayers: 0,
+  daysForOtherUsers: 60,
 };
 
 export const DEPOSIT_ELIGIBILITY_PNL_PRESETS = [
@@ -36,37 +46,40 @@ function bool(value: unknown, fallback = false): boolean {
   return fallback;
 }
 
+function toNonNegativeInt(value: unknown, fallback: number): number {
+  const n = num(value);
+  if (n == null || n < 0) return fallback;
+  return Math.round(n);
+}
+
+function looksLikeConfig(obj: Record<string, unknown> | null): obj is Record<string, unknown> {
+  if (!obj) return false;
+  return (
+    obj.pnlThreshold != null ||
+    obj.enabled != null ||
+    obj.daysForSattaMatkaPlayers != null ||
+    obj.daysForOtherUsers != null
+  );
+}
+
 function pickConfigObject(data: unknown): Record<string, unknown> | null {
   const root = asRecord(data);
   if (!root) return null;
   const fromValue = asRecord(root.value);
-  if (fromValue && (fromValue.pnlThreshold != null || fromValue.enabled != null)) {
-    return fromValue;
-  }
+  if (looksLikeConfig(fromValue)) return fromValue;
   const fromData = asRecord(root.data);
   const fromDataValue = asRecord(fromData?.value);
-  if (fromDataValue && (fromDataValue.pnlThreshold != null || fromDataValue.enabled != null)) {
-    return fromDataValue;
-  }
-  if (fromData && (fromData.pnlThreshold != null || fromData.enabled != null)) {
-    return fromData;
-  }
+  if (looksLikeConfig(fromDataValue)) return fromDataValue;
+  if (looksLikeConfig(fromData)) return fromData;
   const fromPayload = asRecord(root.payload);
   const fromPayloadValue = asRecord(fromPayload?.value);
-  if (
-    fromPayloadValue &&
-    (fromPayloadValue.pnlThreshold != null || fromPayloadValue.enabled != null)
-  ) {
-    return fromPayloadValue;
-  }
-  if (fromPayload && (fromPayload.pnlThreshold != null || fromPayload.enabled != null)) {
-    return fromPayload;
-  }
-  if (root.pnlThreshold != null || root.enabled != null) return root;
+  if (looksLikeConfig(fromPayloadValue)) return fromPayloadValue;
+  if (looksLikeConfig(fromPayload)) return fromPayload;
+  if (looksLikeConfig(root)) return root;
   return fromValue || fromDataValue || fromPayloadValue || fromData || fromPayload || root;
 }
 
-/** Normalize API payloads into `{ enabled, pnlThreshold, skipPnlForSattaMatkaPlayers }`. */
+/** Normalize API payloads into the deposit eligibility PnL config shape. */
 export function parseDepositEligibilityPnlConfig(
   data: unknown,
 ): DepositEligibilityPnlConfig | null {
@@ -86,10 +99,18 @@ export function parseDepositEligibilityPnlConfig(
     enabled,
     pnlThreshold: Math.max(0, Math.round(threshold)),
     skipPnlForSattaMatkaPlayers,
+    daysForSattaMatkaPlayers: toNonNegativeInt(
+      obj.daysForSattaMatkaPlayers,
+      DEPOSIT_ELIGIBILITY_PNL_DEFAULT.daysForSattaMatkaPlayers,
+    ),
+    daysForOtherUsers: toNonNegativeInt(
+      obj.daysForOtherUsers,
+      DEPOSIT_ELIGIBILITY_PNL_DEFAULT.daysForOtherUsers,
+    ),
   };
 }
 
-/** PUT body for /User/deposit-eligibility-config */
+/** POST body for /User/deposit-eligibility-config */
 export function buildDepositEligibilityPnlPayload(
   config: DepositEligibilityPnlConfig,
 ): DepositEligibilityPnlConfig {
@@ -97,6 +118,14 @@ export function buildDepositEligibilityPnlPayload(
     enabled: Boolean(config.enabled),
     pnlThreshold: Math.max(0, Math.round(Number(config.pnlThreshold) || 0)),
     skipPnlForSattaMatkaPlayers: Boolean(config.skipPnlForSattaMatkaPlayers),
+    daysForSattaMatkaPlayers: toNonNegativeInt(
+      config.daysForSattaMatkaPlayers,
+      DEPOSIT_ELIGIBILITY_PNL_DEFAULT.daysForSattaMatkaPlayers,
+    ),
+    daysForOtherUsers: toNonNegativeInt(
+      config.daysForOtherUsers,
+      DEPOSIT_ELIGIBILITY_PNL_DEFAULT.daysForOtherUsers,
+    ),
   };
 }
 

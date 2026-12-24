@@ -1,11 +1,12 @@
 /**
  * Mobile Dashboard control for deposit eligibility PnL gate.
- * GET/PUT /User/deposit-eligibility-config
+ * GET/POST /User/deposit-eligibility-config
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  ScrollView,
   Switch,
   Text,
   TextInput,
@@ -13,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import {
+  DEPOSIT_ELIGIBILITY_PNL_DEFAULT,
   DEPOSIT_ELIGIBILITY_PNL_PRESETS,
   buildDepositEligibilityPnlPayload,
   formatPnlThresholdLabel,
@@ -23,11 +25,12 @@ import { secureApi } from '../../api/client';
 import { colors, spacing } from '../../theme';
 import { styles } from './DepositEligibilityPnlPanel.styles';
 
-const DEFAULT_CONFIG: DepositEligibilityPnlConfig = {
-  enabled: false,
-  pnlThreshold: 250_000,
-  skipPnlForSattaMatkaPlayers: false,
-};
+const DEFAULT_CONFIG = DEPOSIT_ELIGIBILITY_PNL_DEFAULT;
+
+function parseNonNegativeInt(raw: string): number {
+  const n = Number(String(raw).replace(/,/g, '').trim());
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : NaN;
+}
 
 export function DepositEligibilityPnlPanel() {
   const [open, setOpen] = useState(false);
@@ -38,12 +41,16 @@ export function DepositEligibilityPnlPanel() {
   const [draftEnabled, setDraftEnabled] = useState(DEFAULT_CONFIG.enabled);
   const [draftSkipSatta, setDraftSkipSatta] = useState(DEFAULT_CONFIG.skipPnlForSattaMatkaPlayers);
   const [draftThreshold, setDraftThreshold] = useState(String(DEFAULT_CONFIG.pnlThreshold));
+  const [draftSattaDays, setDraftSattaDays] = useState(String(DEFAULT_CONFIG.daysForSattaMatkaPlayers));
+  const [draftOtherDays, setDraftOtherDays] = useState(String(DEFAULT_CONFIG.daysForOtherUsers));
 
   const applyParsed = useCallback((parsed: DepositEligibilityPnlConfig) => {
     setConfig(parsed);
     setDraftEnabled(parsed.enabled);
     setDraftSkipSatta(parsed.skipPnlForSattaMatkaPlayers);
     setDraftThreshold(String(parsed.pnlThreshold));
+    setDraftSattaDays(String(parsed.daysForSattaMatkaPlayers));
+    setDraftOtherDays(String(parsed.daysForOtherUsers));
   }, []);
 
   const load = useCallback(async () => {
@@ -71,40 +78,60 @@ export function DepositEligibilityPnlPanel() {
     setDraftEnabled(config.enabled);
     setDraftSkipSatta(config.skipPnlForSattaMatkaPlayers);
     setDraftThreshold(String(config.pnlThreshold));
+    setDraftSattaDays(String(config.daysForSattaMatkaPlayers));
+    setDraftOtherDays(String(config.daysForOtherUsers));
     setMsg('');
     setOpen(true);
   };
 
-  const parsedDraftThreshold = useMemo(() => {
-    const n = Number(String(draftThreshold).replace(/,/g, '').trim());
-    return Number.isFinite(n) ? Math.max(0, Math.round(n)) : NaN;
-  }, [draftThreshold]);
+  const parsedDraftThreshold = useMemo(
+    () => parseNonNegativeInt(draftThreshold),
+    [draftThreshold],
+  );
+  const parsedSattaDays = useMemo(() => parseNonNegativeInt(draftSattaDays), [draftSattaDays]);
+  const parsedOtherDays = useMemo(() => parseNonNegativeInt(draftOtherDays), [draftOtherDays]);
+  const daysInvalid = !Number.isFinite(parsedSattaDays) || !Number.isFinite(parsedOtherDays);
+  const thresholdInvalid = !Number.isFinite(parsedDraftThreshold);
 
   const dirty = useMemo(() => {
-    if (!Number.isFinite(parsedDraftThreshold)) return true;
+    if (thresholdInvalid || daysInvalid) return true;
     return (
       draftEnabled !== config.enabled ||
       draftSkipSatta !== config.skipPnlForSattaMatkaPlayers ||
-      parsedDraftThreshold !== config.pnlThreshold
+      parsedDraftThreshold !== config.pnlThreshold ||
+      parsedSattaDays !== config.daysForSattaMatkaPlayers ||
+      parsedOtherDays !== config.daysForOtherUsers
     );
   }, [
+    config.daysForOtherUsers,
+    config.daysForSattaMatkaPlayers,
     config.enabled,
     config.pnlThreshold,
     config.skipPnlForSattaMatkaPlayers,
+    daysInvalid,
     draftEnabled,
     draftSkipSatta,
     parsedDraftThreshold,
+    parsedOtherDays,
+    parsedSattaDays,
+    thresholdInvalid,
   ]);
 
   const save = async () => {
-    if (!Number.isFinite(parsedDraftThreshold)) {
+    if (thresholdInvalid) {
       setMsg('Enter a valid PnL threshold');
+      return;
+    }
+    if (daysInvalid) {
+      setMsg('Enter valid lookback days');
       return;
     }
     const next: DepositEligibilityPnlConfig = {
       enabled: draftEnabled,
       pnlThreshold: parsedDraftThreshold,
       skipPnlForSattaMatkaPlayers: draftSkipSatta,
+      daysForSattaMatkaPlayers: parsedSattaDays,
+      daysForOtherUsers: parsedOtherDays,
     };
     setSaving(true);
     setMsg('');
@@ -159,6 +186,14 @@ export function DepositEligibilityPnlPanel() {
                       : 'Include Satta/Matka'}
                   </Text>
                 </View>
+                <View style={[styles.chip, styles.chipOutline]}>
+                  <Text style={styles.chipTextOff}>
+                    Satta/Matka {config.daysForSattaMatkaPlayers}d
+                  </Text>
+                </View>
+                <View style={[styles.chip, styles.chipOutline]}>
+                  <Text style={styles.chipTextOff}>Others {config.daysForOtherUsers}d</Text>
+                </View>
               </>
             )}
           </View>
@@ -181,109 +216,141 @@ export function DepositEligibilityPnlPanel() {
       >
         <View style={styles.backdrop}>
           <View style={styles.sheet}>
-            <Text style={styles.modalTitle}>Deposit Eligibility · PnL Config</Text>
-            <Text style={styles.modalCurrent}>
-              Current: {config.enabled ? 'Enabled' : 'Disabled'} ·{' '}
-              {formatPnlThresholdLabel(config.pnlThreshold)}
-              {config.skipPnlForSattaMatkaPlayers ? ' · Skip Satta/Matka' : ''}
-            </Text>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalTitle}>Deposit Eligibility · PnL Config</Text>
+              <Text style={styles.modalCurrent}>
+                Current: {config.enabled ? 'Enabled' : 'Disabled'} ·{' '}
+                {formatPnlThresholdLabel(config.pnlThreshold)}
+                {config.skipPnlForSattaMatkaPlayers ? ' · Skip Satta/Matka' : ''}
+                {` · Satta/Matka ${config.daysForSattaMatkaPlayers}d · Others ${config.daysForOtherUsers}d`}
+              </Text>
 
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.fieldLabel}>Enable PnL eligibility gate</Text>
-                <Text style={styles.fieldHint}>
-                  When on, deposits can be blocked above the threshold.
-                </Text>
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.fieldLabel}>Enable PnL eligibility gate</Text>
+                  <Text style={styles.fieldHint}>
+                    When on, deposits can be blocked above the threshold.
+                  </Text>
+                </View>
+                <Switch
+                  value={draftEnabled}
+                  onValueChange={setDraftEnabled}
+                  disabled={saving}
+                  trackColor={{ false: colors.border, true: 'rgba(255,159,10,0.55)' }}
+                  thumbColor={draftEnabled ? colors.primary : colors.muted}
+                />
               </View>
-              <Switch
-                value={draftEnabled}
-                onValueChange={setDraftEnabled}
-                disabled={saving}
-                trackColor={{ false: colors.border, true: 'rgba(255,159,10,0.55)' }}
-                thumbColor={draftEnabled ? colors.primary : colors.muted}
-              />
-            </View>
 
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.fieldLabel}>Skip PnL for Satta/Matka players</Text>
-                <Text style={styles.fieldHint}>
-                  When on, Satta/Matka players are not blocked by this PnL gate.
-                </Text>
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.fieldLabel}>Skip PnL for Satta/Matka players</Text>
+                  <Text style={styles.fieldHint}>
+                    When on, Satta/Matka players are not blocked by this PnL gate.
+                  </Text>
+                </View>
+                <Switch
+                  value={draftSkipSatta}
+                  onValueChange={setDraftSkipSatta}
+                  disabled={saving}
+                  trackColor={{ false: colors.border, true: 'rgba(255,159,10,0.55)' }}
+                  thumbColor={draftSkipSatta ? colors.primary : colors.muted}
+                />
               </View>
-              <Switch
-                value={draftSkipSatta}
-                onValueChange={setDraftSkipSatta}
-                disabled={saving}
-                trackColor={{ false: colors.border, true: 'rgba(255,159,10,0.55)' }}
-                thumbColor={draftSkipSatta ? colors.primary : colors.muted}
-              />
-            </View>
 
-            <Text style={styles.fieldLabel}>PnL Threshold</Text>
-            <View style={styles.inputRow}>
-              <Text style={styles.rupee}>₹</Text>
-              <TextInput
-                style={styles.input}
-                value={draftThreshold}
-                onChangeText={(v) => setDraftThreshold(v.replace(/[^\d]/g, ''))}
-                keyboardType="number-pad"
-                editable={!saving}
-                placeholder="250000"
-                placeholderTextColor={colors.muted}
-              />
-            </View>
-            <Text style={styles.fieldHint}>
-              {Number.isFinite(parsedDraftThreshold)
-                ? formatPnlThresholdLabel(parsedDraftThreshold)
-                : 'Enter amount in rupees'}
-            </Text>
+              <Text style={styles.fieldLabel}>PnL Threshold</Text>
+              <View style={styles.inputRow}>
+                <Text style={styles.rupee}>₹</Text>
+                <TextInput
+                  style={styles.input}
+                  value={draftThreshold}
+                  onChangeText={(v) => setDraftThreshold(v.replace(/[^\d]/g, ''))}
+                  keyboardType="number-pad"
+                  editable={!saving}
+                  placeholder="250000"
+                  placeholderTextColor={colors.muted}
+                />
+              </View>
+              <Text style={styles.fieldHint}>
+                {thresholdInvalid
+                  ? 'Enter amount in rupees'
+                  : formatPnlThresholdLabel(parsedDraftThreshold)}
+              </Text>
 
-            <Text style={[styles.fieldLabel, { marginTop: spacing(2) }]}>Quick presets</Text>
-            <View style={styles.presetRow}>
-              {DEPOSIT_ELIGIBILITY_PNL_PRESETS.map((preset) => {
-                const active = parsedDraftThreshold === preset.value;
-                return (
-                  <TouchableOpacity
-                    key={preset.value}
-                    style={[styles.presetChip, active && styles.presetChipActive]}
-                    disabled={saving}
-                    onPress={() => setDraftThreshold(String(preset.value))}
-                  >
-                    <Text style={[styles.presetText, active && styles.presetTextActive]}>
-                      {preset.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+              <Text style={[styles.fieldLabel, { marginTop: spacing(2) }]}>
+                Days for Satta / Matka players
+              </Text>
+              <View style={styles.inputRow}>
+                <TextInput
+                  style={styles.input}
+                  value={draftSattaDays}
+                  onChangeText={(v) => setDraftSattaDays(v.replace(/[^\d]/g, ''))}
+                  keyboardType="number-pad"
+                  editable={!saving}
+                  placeholder="0"
+                  placeholderTextColor={colors.muted}
+                />
+              </View>
+              <Text style={styles.fieldHint}>Lookback days for satta/matka players</Text>
 
-            {msg ? <Text style={styles.error}>{msg}</Text> : null}
+              <Text style={[styles.fieldLabel, { marginTop: spacing(2) }]}>Days for other users</Text>
+              <View style={styles.inputRow}>
+                <TextInput
+                  style={styles.input}
+                  value={draftOtherDays}
+                  onChangeText={(v) => setDraftOtherDays(v.replace(/[^\d]/g, ''))}
+                  keyboardType="number-pad"
+                  editable={!saving}
+                  placeholder="60"
+                  placeholderTextColor={colors.muted}
+                />
+              </View>
+              <Text style={styles.fieldHint}>Lookback days for other users</Text>
 
-            <View style={styles.actions}>
-              <TouchableOpacity
-                style={[styles.cancelBtn, saving && styles.btnDisabled]}
-                disabled={saving}
-                onPress={() => setOpen(false)}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.saveBtn,
-                  (saving || !dirty || !Number.isFinite(parsedDraftThreshold)) &&
-                    styles.btnDisabled,
-                ]}
-                disabled={saving || !dirty || !Number.isFinite(parsedDraftThreshold)}
-                onPress={() => void save()}
-              >
-                {saving ? (
-                  <ActivityIndicator color={colors.primaryForeground} />
-                ) : (
-                  <Text style={styles.saveText}>Save</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+              <Text style={[styles.fieldLabel, { marginTop: spacing(2) }]}>Quick presets</Text>
+              <View style={styles.presetRow}>
+                {DEPOSIT_ELIGIBILITY_PNL_PRESETS.map((preset) => {
+                  const active = parsedDraftThreshold === preset.value;
+                  return (
+                    <TouchableOpacity
+                      key={preset.value}
+                      style={[styles.presetChip, active && styles.presetChipActive]}
+                      disabled={saving}
+                      onPress={() => setDraftThreshold(String(preset.value))}
+                    >
+                      <Text style={[styles.presetText, active && styles.presetTextActive]}>
+                        {preset.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {msg ? <Text style={styles.error}>{msg}</Text> : null}
+
+              <View style={styles.actions}>
+                <TouchableOpacity
+                  style={[styles.cancelBtn, saving && styles.btnDisabled]}
+                  disabled={saving}
+                  onPress={() => setOpen(false)}
+                >
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.saveBtn,
+                    (saving || !dirty || thresholdInvalid || daysInvalid) && styles.btnDisabled,
+                  ]}
+                  disabled={saving || !dirty || thresholdInvalid || daysInvalid}
+                  onPress={() => void save()}
+                >
+                  {saving ? (
+                    <ActivityIndicator color={colors.primaryForeground} />
+                  ) : (
+                    <Text style={styles.saveText}>Save</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>

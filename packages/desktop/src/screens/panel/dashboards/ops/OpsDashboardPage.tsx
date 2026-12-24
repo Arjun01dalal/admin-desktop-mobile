@@ -50,7 +50,6 @@ export function OpsDashboardPage({ mode }: Props) {
 
   const [selectedLudoGame, setSelectedLudoGame] = useState('All');
   const [selectedIndianDiva, setSelectedIndianDiva] = useState('All');
-  const [selectedPlutus, setSelectedPlutus] = useState('All');
   const [ludoModalOpen, setLudoModalOpen] = useState(false);
   const [ludoModalAction, setLudoModalAction] = useState<LudoModalAction>(null);
   const navigate = useNavigate();
@@ -77,13 +76,11 @@ export function OpsDashboardPage({ mode }: Props) {
         {
           selectedLudoGame,
           selectedIndianDiva,
-          selectedPlutus,
           onLudoGameChange: (value) => {
             setSelectedLudoGame(value);
             void reloadLudo(value);
           },
           onIndianDivaChange: setSelectedIndianDiva,
-          onPlutusChange: setSelectedPlutus,
           onLudoUpdate: () => {
             setLudoModalAction('update');
             setLudoModalOpen(true);
@@ -114,7 +111,6 @@ export function OpsDashboardPage({ mode }: Props) {
       navigate,
       selectedLudoGame,
       selectedIndianDiva,
-      selectedPlutus,
       reloadLudo,
       filters.applied.startDate,
       filters.applied.endDate,
@@ -144,7 +140,6 @@ export function OpsDashboardPage({ mode }: Props) {
         onRefresh={() => {
           setSelectedLudoGame('All');
           setSelectedIndianDiva('All');
-          setSelectedPlutus('All');
           void reload();
         }}
       />

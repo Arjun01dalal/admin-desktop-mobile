@@ -62,6 +62,7 @@ export * from './naradAsk';
 export * from './naradAskMarkdown';
 export * from './c2cCampaign';
 export * from './opsDashboard';
+export * from './webRegisteredUsers';
 export * from './restrictedGateways';
 export * from './display';
 export * from './dailyAccountReport';

@@ -51,6 +51,7 @@
     "./fundsRequest": "./src/fundsRequest.ts",
     "./automationBotCalls": "./src/automationBotCalls.ts",
     "./opsDashboard": "./src/opsDashboard/index.ts",
+    "./webRegisteredUsers": "./src/webRegisteredUsers.ts",
     "./dailyAccountReport": "./src/dailyAccountReport.ts"
   },
   "scripts": {

@@ -26,6 +26,7 @@ const LOADERS: Record<string, Loader> = {
   '/balance-f': () => import('@/screens/panel/dashboards/DashboardUsersListPage'),
   '/total-bonus-users-p': () => import('@/screens/panel/dashboards/DashboardUsersListPage'),
   '/registered-users': () => import('@/screens/panel/dashboards/DashboardUsersListPage'),
+  '/web-registered-users': () => import('@/screens/panel/dashboards/WebRegisteredUsersPage'),
   '/house-games': () => import('@/screens/panel/HouseGamesPage'),
   '/leaderboard': () => import('@/screens/panel/LeaderboardPage'),
   '/customer-count': () => import('@/screens/panel/LeaderboardCustomerCountPage'),

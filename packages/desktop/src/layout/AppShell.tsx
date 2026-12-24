@@ -172,6 +172,7 @@ function AppShellInner({ onLogout, onUserChanged }: Props) {
         '/balance-f',
         '/total-bonus-users-p',
         '/registered-users',
+        '/web-registered-users',
         '/master-flow',
         '/masterDashboard',
         '/game-activity',

@@ -62,6 +62,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing(4),
+    maxHeight: '88%',
   },
   modalTitle: { color: colors.foreground, fontSize: 16, fontWeight: '800' },
   modalCurrent: { color: colors.muted, fontSize: 12, marginTop: spacing(1), marginBottom: spacing(3) },
