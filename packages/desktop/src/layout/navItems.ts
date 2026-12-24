@@ -24,28 +24,6 @@ export const NAV_ITEMS: NavItem[] = [
     permission: Permissions.View_Dashboard,
   },
   {
-    id: 'vipDashboard',
-    category: 'Dashboards',
-    label: 'VIP Dashboard',
-    path: '/vip-dashboard',
-    permission: Permissions.View_Dashboard,
-  },
-  {
-    id: 'combinedDashboard',
-    category: 'Dashboards',
-    label: 'Combined Dashboard',
-    path: '/combined-dashboard',
-    permission: Permissions.View_Dashboard,
-  },
-  {
-    id: 'riskDashboard',
-    category: 'Dashboards',
-    label: 'Risk Analysis',
-    path: '/risk-dashboard',
-    permission: Permissions.risk_management_analysis,
-  },
-  // Analytics + Master Flow temporarily hidden from side nav.
-  {
     id: 'profitLoss',
     category: 'Dashboards',
     label: 'Profit & Loss',
@@ -58,13 +36,6 @@ export const NAV_ITEMS: NavItem[] = [
     category: 'Dashboards',
     label: 'House Krida',
     path: '/house-games',
-  },
-  {
-    id: 'leaderboard',
-    category: 'Caller & Dialer',
-    label: 'Leaderboard',
-    path: '/leaderboard',
-    permission: Permissions.caller_leaderboard_tab,
   },
   {
     id: 'callerResponsibility',
@@ -292,27 +263,6 @@ export const NAV_ITEMS: NavItem[] = [
     permission: Permissions.View_Banners,
   },
   {
-    id: 'upiPayments',
-    category: 'Payments & Funds',
-    label: 'UPI Payments',
-    path: '/all-upi-payments',
-    permission: Permissions.UPI_Payment,
-  },
-  {
-    id: 'upiLists',
-    category: 'Payments & Funds',
-    label: 'AB UPIs',
-    path: '/upi-lists',
-    permission: Permissions.View_UPIs,
-  },
-  {
-    id: 'utrProvider',
-    category: 'Payments & Funds',
-    label: 'UTR Providers',
-    path: '/utr-provider',
-    permission: Permissions.Utr_Provider,
-  },
-  {
     id: 'instantDepositProviders',
     category: 'Payments & Funds',
     label: 'Instant Deposit Providers',
@@ -388,13 +338,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Caller Allotment',
     path: '/callerAllotment',
     permission: Permissions.caller_allotment,
-  },
-  {
-    id: 'percentage',
-    category: 'Ops & Settings',
-    label: 'Percentage',
-    path: '/percentage',
-    permission: Permissions.Percentage,
   },
   {
     id: 'newDeposits',

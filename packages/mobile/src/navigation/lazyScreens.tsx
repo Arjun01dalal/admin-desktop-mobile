@@ -22,27 +22,8 @@ export const LAZY_IMPLEMENTED: Record<string, () => AnyScreen> = {
       return <OpsDashboardScreen mode="main" />;
     } as AnyScreen;
   },
-  '/vip-dashboard': () => {
-    const { OpsDashboardScreen } = require('../screens/dashboards/OpsDashboardScreen');
-    return function OpsVip() {
-      return <OpsDashboardScreen mode="vip" />;
-    } as AnyScreen;
-  },
-  '/combined-dashboard': () => {
-    const { OpsDashboardScreen } = require('../screens/dashboards/OpsDashboardScreen');
-    return function OpsCombined() {
-      return <OpsDashboardScreen mode="combined" />;
-    } as AnyScreen;
-  },
-  '/risk-dashboard': () =>
-    named(require('../screens/dashboards/RiskAnalysisScreen'), 'RiskAnalysisScreen'),
-  '/analytics': () => named(require('../screens/dashboards/AnalysisScreen'), 'AnalysisScreen'),
-  '/master-flow': () =>
-    named(require('../screens/dashboards/details/MasterFlowScreen'), 'MasterFlowScreen'),
   '/house-games': () =>
     named(require('../screens/dashboards/details/HouseGamesScreen'), 'HouseGamesScreen'),
-  '/leaderboard': () =>
-    named(require('../screens/dashboards/details/LeaderboardScreen'), 'LeaderboardScreen'),
   '/profit-loss': () =>
     named(require('../screens/dashboards/details/ProfitLossScreen'), 'ProfitLossScreen'),
   '/caller-responsibility': () =>
@@ -169,12 +150,6 @@ export const LAZY_IMPLEMENTED: Record<string, () => AnyScreen> = {
     ),
   '/ggr-alert': () =>
     named(require('../screens/dashboards/details/GgrAlertScreen'), 'GgrAlertScreen'),
-  '/all-upi-payments': () =>
-    named(require('../screens/dashboards/details/UpiPaymentsScreen'), 'UpiPaymentsScreen'),
-  '/upi-lists': () =>
-    named(require('../screens/dashboards/details/UpiListsScreen'), 'UpiListsScreen'),
-  '/utr-provider': () =>
-    named(require('../screens/dashboards/details/UtrProviderScreen'), 'UtrProviderScreen'),
   '/instant-provider': () =>
     named(
       require('../screens/dashboards/details/InstantDepositProvidersScreen'),
@@ -230,8 +205,6 @@ export const LAZY_IMPLEMENTED: Record<string, () => AnyScreen> = {
     named(require('../screens/dashboards/details/PlayerRtpScreen'), 'PlayerRtpScreen'),
   '/dumpUsers': () =>
     named(require('../screens/dashboards/details/DumpUsersScreen'), 'DumpUsersScreen'),
-  '/percentage': () =>
-    named(require('../screens/dashboards/details/PercentageScreen'), 'PercentageScreen'),
   '/newdeposits': () =>
     named(require('../screens/dashboards/details/NewDepositsScreen'), 'NewDepositsScreen'),
   '/botPerformance': () =>

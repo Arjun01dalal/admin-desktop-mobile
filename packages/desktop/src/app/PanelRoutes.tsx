@@ -10,8 +10,6 @@ import { PanelRouteFallback } from '@/app/PanelRouteFallback';
 import {
   WelcomePage,
   HouseGamesPage,
-  LeaderboardPage,
-  LeaderboardCustomerCountPage,
   CallerResponsibilityPage,
   CallerDepositListPage,
   ActiveBotUsersPage,
@@ -44,9 +42,6 @@ import {
   WhatsappMidPage,
   AAAFraudBetReportPage,
   AAABlacklistedUsersPage,
-  UpiListsPage,
-  UpiPaymentsPage,
-  UtrProviderPage,
   InstantDepositProvidersPage,
   DepositProvidersPage,
   MidLimitsPage,
@@ -86,7 +81,6 @@ import {
   WithdrawUserDataPage,
   FundRequestPage,
   FundRequestCoinTablePage,
-  PercentagePage,
   FeedbackPage,
   BannersPage,
   PushNotificationsPage,
@@ -112,11 +106,6 @@ import {
   KycListPage,
   MobileAppPage,
   DashboardPage,
-  VipDashboardPage,
-  CombinedDashboardPage,
-  RiskDashboardPage,
-  AnalyticsPage,
-  MasterFlowPage,
   ProfitLossPage,
   FalconRateManagementPage,
   ExchangeRateManagementPage,
@@ -153,11 +142,6 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
           <Route element={<AppShell onLogout={logout} onUserChanged={goPanel} />}>
             <Route path="/welcome" element={<WelcomePage user={user} />} />
             <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/vip-dashboard" element={<VipDashboardPage />} />
-            <Route path="/combined-dashboard" element={<CombinedDashboardPage />} />
-            <Route path="/risk-dashboard" element={<RiskDashboardPage />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/master-flow" element={<MasterFlowPage />} />
             <Route path="/profit-loss" element={<ProfitLossPage />} />
             <Route path="/falconRateManagement" element={<FalconRateManagementPage />} />
             <Route path="/exchangeRateManagement" element={<ExchangeRateManagementPage />} />
@@ -184,8 +168,6 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
             <Route path="/registered-users" element={<RegisteredUsersAppPage />} />
             <Route path="/web-registered-users" element={<WebRegisteredUsersPage />} />
             <Route path="/house-games" element={<HouseGamesPage />} />
-            <Route path="/leaderboard" element={<LeaderboardPage />} />
-            <Route path="/customer-count" element={<LeaderboardCustomerCountPage />} />
             <Route path="/caller-responsibility" element={<CallerResponsibilityPage />} />
             <Route path="/caller-responsibility/deposit-list" element={<CallerDepositListPage />} />
             <Route path="/caller-responsibility/bot-users" element={<ActiveBotUsersPage />} />
@@ -232,9 +214,6 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
             <Route path="/push-notifications" element={<PushNotificationsPage />} />
             <Route path="/block-withdrawal" element={<BlockWithdrawalPage />} />
             <Route path="/ggr-alert" element={<GgrAlertPage />} />
-            <Route path="/upi-lists" element={<UpiListsPage />} />
-            <Route path="/all-upi-payments" element={<UpiPaymentsPage />} />
-            <Route path="/utr-provider" element={<UtrProviderPage />} />
             <Route path="/instant-provider" element={<InstantDepositProvidersPage />} />
             <Route path="/pay-g-mid" element={<DepositProvidersPage />} />
             <Route path="/mid-limits" element={<MidLimitsPage />} />
@@ -292,7 +271,6 @@ export function PanelRoutes({ user, logout, goPanel }: Props) {
             <Route path="/user_exposure" element={<UserExposurePage />} />
             <Route path="/dumpUsers" element={<DumpUsersPage />} />
             <Route path="/callerAllotment" element={<CallerAllotmentPage />} />
-            <Route path="/percentage" element={<PercentagePage />} />
             <Route path="/newdeposits" element={<NewDepositsPage />} />
             <Route path="/social-media" element={<SocialMediaPage />} />
             <Route path="/whatsapp-mid" element={<WhatsappMidPage />} />

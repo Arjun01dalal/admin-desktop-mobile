@@ -154,12 +154,7 @@ function AppShellInner({ onLogout, onUserChanged }: Props) {
       paths.push('/kycList');
     }
     // Dashboard card deep-links (laxminarayan: falconRateManagement, etc.)
-    if (
-      paths.includes('/dashboard') ||
-      paths.includes('/vip-dashboard') ||
-      paths.includes('/combined-dashboard') ||
-      paths.includes('/risk-dashboard')
-    ) {
+    if (paths.includes('/dashboard')) {
       paths.push(
         '/falconRateManagement',
         '/exchangeRateManagement',
@@ -173,7 +168,6 @@ function AppShellInner({ onLogout, onUserChanged }: Props) {
         '/total-bonus-users-p',
         '/registered-users',
         '/web-registered-users',
-        '/master-flow',
         '/masterDashboard',
         '/game-activity',
         '/todays-active',
@@ -202,9 +196,6 @@ function AppShellInner({ onLogout, onUserChanged }: Props) {
     }
     if (paths.includes('/player-activity')) {
       paths.push('/player-activity/details');
-    }
-    if (paths.includes('/leaderboard')) {
-      paths.push('/customer-count');
     }
     return paths;
   }, [navItems]);

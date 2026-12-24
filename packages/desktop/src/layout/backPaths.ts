@@ -46,7 +46,6 @@ export function getBackPath(pathname: string): string | null {
   if (pathname.startsWith('/coins-removal/details')) return '/coins-removal';
   if (pathname === '/coin-reports/report') return '/coins-report';
   if (pathname === '/customer-allotted') return '/customer-allotment';
-  if (pathname === '/customer-count') return '/leaderboard';
   if (pathname.startsWith('/playerRtp/details')) return '/playerRtp';
   if (pathname.startsWith('/unique_deposit_pending/caller-wise')) {
     return '/unique_deposit_pending';

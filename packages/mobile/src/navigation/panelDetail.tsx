@@ -54,7 +54,6 @@ const DETAIL_PERMISSION_BY_PATH: Readonly<Record<string, Permission>> = {
   '/nandi-platform': Permissions.View_Dashboard,
   '/ludo-user-ggr-by-round': Permissions.house_game,
   '/ludo-player-wise-rtp': Permissions.house_game,
-  '/leaderboardCustomerCount': Permissions.caller_leaderboard_tab,
   '/gtel-calls': Permissions.show_gtel_calls,
   '/user-report': Permissions.View_Users,
   '/user_exposure': Permissions.View_Users,
@@ -318,16 +317,6 @@ export const PANEL_DETAIL_ROUTES: PanelDetailRoute[] = [
       named(
         require('../screens/dashboards/details/LudoPlayerWiseRtpScreen'),
         'LudoPlayerWiseRtpScreen',
-      ),
-    ),
-  },
-  {
-    path: '/leaderboardCustomerCount',
-    title: 'Caller Customers',
-    getComponent: lazyOnce('/leaderboardCustomerCount', () =>
-      named(
-        require('../screens/dashboards/details/LeaderboardCustomerListScreen'),
-        'LeaderboardCustomerListScreen',
       ),
     ),
   },

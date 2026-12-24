@@ -829,7 +829,7 @@ export function canAccessNavItem(
     return canAccessDailyAccountReport(user, storage);
   }
 
-  if (item.id === 'dashboard' || item.id === 'vipDashboard' || item.id === 'combinedDashboard') {
+  if (item.id === 'dashboard') {
     if (!canAccessDashboard(user, storage)) return false;
   }
 

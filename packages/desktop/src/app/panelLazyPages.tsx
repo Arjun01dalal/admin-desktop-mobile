@@ -2,14 +2,6 @@ import { lazyNamed } from '@/utils/lazyNamed';
 
 const WelcomePage = lazyNamed(() => import('@/screens/panel/WelcomePage'), 'WelcomePage');
 const HouseGamesPage = lazyNamed(() => import('@/screens/panel/HouseGamesPage'), 'HouseGamesPage');
-const LeaderboardPage = lazyNamed(
-  () => import('@/screens/panel/LeaderboardPage'),
-  'LeaderboardPage',
-);
-const LeaderboardCustomerCountPage = lazyNamed(
-  () => import('@/screens/panel/LeaderboardCustomerCountPage'),
-  'LeaderboardCustomerCountPage',
-);
 const CallerResponsibilityPage = lazyNamed(
   () => import('@/screens/panel/CallerResponsibilityPage'),
   'CallerResponsibilityPage',
@@ -131,15 +123,6 @@ const AAAFraudBetReportPage = lazyNamed(
 const AAABlacklistedUsersPage = lazyNamed(
   () => import('@/screens/panel/AAABlacklistedUsersPage'),
   'AAABlacklistedUsersPage',
-);
-const UpiListsPage = lazyNamed(() => import('@/screens/panel/UpiListsPage'), 'UpiListsPage');
-const UpiPaymentsPage = lazyNamed(
-  () => import('@/screens/panel/UpiPaymentsPage'),
-  'UpiPaymentsPage',
-);
-const UtrProviderPage = lazyNamed(
-  () => import('@/screens/panel/UtrProviderPage'),
-  'UtrProviderPage',
 );
 const InstantDepositProvidersPage = lazyNamed(
   () => import('@/screens/panel/InstantDepositProvidersPage'),
@@ -264,7 +247,6 @@ const FundRequestCoinTablePage = lazyNamed(
   () => import('@/screens/panel/FundRequestCoinTablePage'),
   'FundRequestCoinTablePage',
 );
-const PercentagePage = lazyNamed(() => import('@/screens/panel/PercentagePage'), 'PercentagePage');
 const FeedbackPage = lazyNamed(() => import('@/screens/panel/FeedbackPage'), 'FeedbackPage');
 const BannersPage = lazyNamed(() => import('@/screens/panel/BannersPage'), 'BannersPage');
 const PushNotificationsPage = lazyNamed(
@@ -336,23 +318,6 @@ const KycListPage = lazyNamed(() => import('@/screens/panel/KycListPage'), 'KycL
 const MobileAppPage = lazyNamed(() => import('@/screens/panel/MobileAppPage'), 'MobileAppPage');
 
 const DashboardPage = lazyNamed(() => import('@/screens/panel/dashboards/pages'), 'DashboardPage');
-const VipDashboardPage = lazyNamed(
-  () => import('@/screens/panel/dashboards/pages'),
-  'VipDashboardPage',
-);
-const CombinedDashboardPage = lazyNamed(
-  () => import('@/screens/panel/dashboards/pages'),
-  'CombinedDashboardPage',
-);
-const RiskDashboardPage = lazyNamed(
-  () => import('@/screens/panel/dashboards/pages'),
-  'RiskDashboardPage',
-);
-const AnalyticsPage = lazyNamed(() => import('@/screens/panel/dashboards/pages'), 'AnalyticsPage');
-const MasterFlowPage = lazyNamed(
-  () => import('@/screens/panel/dashboards/pages'),
-  'MasterFlowPage',
-);
 const ProfitLossPage = lazyNamed(
   () => import('@/screens/panel/dashboards/pages'),
   'ProfitLossPage',
@@ -421,8 +386,6 @@ const WebRegisteredUsersPage = lazyNamed(
 export {
   WelcomePage,
   HouseGamesPage,
-  LeaderboardPage,
-  LeaderboardCustomerCountPage,
   CallerResponsibilityPage,
   CallerDepositListPage,
   ActiveBotUsersPage,
@@ -455,9 +418,6 @@ export {
   WhatsappMidPage,
   AAAFraudBetReportPage,
   AAABlacklistedUsersPage,
-  UpiListsPage,
-  UpiPaymentsPage,
-  UtrProviderPage,
   InstantDepositProvidersPage,
   DepositProvidersPage,
   DepositConfigPage,
@@ -497,7 +457,6 @@ export {
   WithdrawUserDataPage,
   FundRequestPage,
   FundRequestCoinTablePage,
-  PercentagePage,
   FeedbackPage,
   BannersPage,
   PushNotificationsPage,
@@ -523,11 +482,6 @@ export {
   KycListPage,
   MobileAppPage,
   DashboardPage,
-  VipDashboardPage,
-  CombinedDashboardPage,
-  RiskDashboardPage,
-  AnalyticsPage,
-  MasterFlowPage,
   ProfitLossPage,
   FalconRateManagementPage,
   ExchangeRateManagementPage,

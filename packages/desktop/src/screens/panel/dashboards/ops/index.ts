@@ -30,8 +30,6 @@ export { ProviderCardGrid } from './ProviderCardGrid';
 export { ActiveExchangePanel } from './ActiveExchangePanel';
 export { LudoDetailsModal } from './LudoDetailsModal';
 export type { LudoModalAction } from './LudoDetailsModal';
-export { RiskAnalysisPage } from './RiskAnalysisPage';
-export { useRiskDashboardData } from './useRiskDashboardData';
 export { useDashboardFilters } from './useDashboardFilters';
 export { useOpsDashboardData } from './useOpsDashboardData';
 export { buildKpiItems } from './buildKpiItems';
