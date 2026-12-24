@@ -47,6 +47,8 @@ export type ManualDialUser = {
   last_activity?: string;
   activeUser?: string;
   active_user?: string;
+  createdOn?: string;
+  createdAt?: string;
 };
 
 type Props = {
@@ -145,6 +147,7 @@ export function GtelManualCallModals({ open, onClose, onCalled }: Props) {
             const raw = pickLastActivityRaw(user);
             return String(raw instanceof Date ? raw.toISOString() : (raw ?? '')).trim();
           })(),
+          createdAt: String(user?.createdOn || user?.createdAt || '').trim() || undefined,
           balance: user?.balance ?? user?.walletBalance,
           bonusBalance: user?.bonusWalletBalance ?? user?.bonusBalance,
           source: 'Manual',

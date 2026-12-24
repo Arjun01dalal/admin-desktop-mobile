@@ -41,6 +41,7 @@ import {
   formatAutomationBotOutcomeValue,
   formatAutomationBotRowLanguage,
   formatAutomationBotWhatsappSummary,
+  formatAutomationBotCommentedAt,
   formatOutcomeYesFilterLabel,
   humanizeOutcomeKey,
   pickAutomationBotCommentMeta,
@@ -404,6 +405,8 @@ export function AutomationBotCallsScreen() {
         (user as { name?: string } | null)?.name ||
         '',
     ).trim();
+    const commentedByName = String((user as { name?: string } | null)?.name || '').trim();
+    const commentedAt = new Date().toISOString();
     setCommentSaving(true);
     try {
       const res = await secureApi('callLogs.updateCallData', {
@@ -419,7 +422,15 @@ export function AutomationBotCallsScreen() {
         prev.map((row) => {
           const key = callIdOf(row) || automationBotCallSid(row);
           if (key !== commentRowKey) return row;
-          return { ...row, comment: saved, comments: saved, commented_by: commentedBy };
+          return {
+            ...row,
+            comment: saved,
+            comments: saved,
+            commented_by: commentedBy,
+            commented_by_id: commentedBy,
+            commented_by_name: commentedByName || commentedBy,
+            commented_at: commentedAt,
+          };
         }),
       );
       setCommentOpen(false);
@@ -1176,6 +1187,16 @@ export function AutomationBotCallsScreen() {
           {comment.text ? (
             <Text style={styles.cardLine} numberOfLines={2}>
               Comment · {comment.text}
+            </Text>
+          ) : null}
+          {comment.name ? (
+            <Text style={styles.cardLine} numberOfLines={1}>
+              {comment.name}
+            </Text>
+          ) : null}
+          {comment.at ? (
+            <Text style={styles.cardLine} numberOfLines={1}>
+              {formatAutomationBotCommentedAt(comment.at)}
             </Text>
           ) : null}
           <View style={styles.actionRow}>

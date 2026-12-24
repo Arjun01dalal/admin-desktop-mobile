@@ -6,8 +6,41 @@ export type AutomationBotCallRow = Record<string, unknown>;
 
 export type AutomationBotCommentMeta = {
   text: string;
+  /** Display name for the comment author. */
   by: string;
+  name: string;
+  at: string;
 };
+
+const COMMENT_OBJECT_ID = /^[a-f0-9]{24}$/i;
+
+function commentText(value: unknown): string {
+  return String(value ?? '').trim();
+}
+
+function pickCommentAuthorName(...values: unknown[]): string {
+  for (const value of values) {
+    const text = commentText(value);
+    if (text && !COMMENT_OBJECT_ID.test(text)) return text;
+  }
+  return '';
+}
+
+function pickCommentAt(...values: unknown[]): string {
+  for (const value of values) {
+    const text = commentText(value);
+    if (text) return text;
+  }
+  return '';
+}
+
+export function formatAutomationBotCommentedAt(value: unknown): string {
+  const raw = commentText(value);
+  if (!raw) return '';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw;
+  return date.toLocaleString('en-IN');
+}
 
 export type AutomationBotRecordingUrls = {
   streamUrl: string;
@@ -94,25 +127,43 @@ export function automationBotAuthRecordingPath(id: string): string {
 
 export function pickAutomationBotCommentMeta(row: AutomationBotCallRow): AutomationBotCommentMeta {
   const raw = row.comments ?? row.comment ?? row.remarks ?? row.remark;
-  const rowCommentedBy = String(row.commented_by || row.commentedBy || '').trim();
+  const metaFrom = (obj?: Record<string, unknown>) => {
+    const name = pickCommentAuthorName(
+      obj?.commented_by_name,
+      obj?.commentedByName,
+      row.commented_by_name,
+      row.commentedByName,
+      obj?.commented_by,
+      obj?.commentedBy,
+      row.commented_by,
+      row.commentedBy,
+    );
+    const at = pickCommentAt(
+      obj?.commented_at,
+      obj?.commentedAt,
+      row.commented_at,
+      row.commentedAt,
+    );
+    return { by: name, name, at };
+  };
   const fromObj = (obj: Record<string, unknown>) => ({
-    text: String(obj.comments || obj.comment || obj.text || obj.message || '').trim(),
-    by: String(obj.commented_by || obj.commentedBy || rowCommentedBy || '').trim(),
+    text: commentText(obj.comments || obj.comment || obj.text || obj.message),
+    ...metaFrom(obj),
   });
 
-  if (raw == null || raw === '') return { text: '', by: rowCommentedBy };
+  if (raw == null || raw === '') return { text: '', ...metaFrom() };
   if (typeof raw === 'string' || typeof raw === 'number') {
-    return { text: String(raw).trim(), by: rowCommentedBy };
+    return { text: String(raw).trim(), ...metaFrom() };
   }
   if (Array.isArray(raw) && raw.length) {
     const last = raw[raw.length - 1];
     if (typeof last === 'string' || typeof last === 'number') {
-      return { text: String(last).trim(), by: rowCommentedBy };
+      return { text: String(last).trim(), ...metaFrom() };
     }
     if (last && typeof last === 'object') return fromObj(last as Record<string, unknown>);
   }
   if (typeof raw === 'object') return fromObj(raw as Record<string, unknown>);
-  return { text: '', by: rowCommentedBy };
+  return { text: '', ...metaFrom() };
 }
 
 export function pickAutomationBotTranscript(detail: AutomationBotCallRow): AutomationBotTranscriptView {

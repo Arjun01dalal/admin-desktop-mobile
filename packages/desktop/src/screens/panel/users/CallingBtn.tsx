@@ -115,6 +115,7 @@ export function CallingBtn({
                     userName: userName || undefined,
                     appName: appName || undefined,
                     lastActivity: lastActivity || undefined,
+                    createdAt: String(item.createdOn || item.createdAt || '').trim() || undefined,
                     balance: (item.balance ?? item.walletBalance) as string | number | undefined,
                     bonusBalance: (item.bonusWalletBalance ?? item.bonusBalance) as
                       | string

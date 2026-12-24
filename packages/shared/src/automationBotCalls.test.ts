@@ -9,6 +9,7 @@ import {
   durationSortParams,
   emptyOutcomeYesFilters,
   filterAutomationBotCallsByLanguage,
+  formatAutomationBotCommentedAt,
   formatAutomationBotOutcomeValue,
   formatAutomationBotRowLanguage,
   pickAutomationBotCommentMeta,
@@ -45,10 +46,30 @@ describe('pickAutomationBotCommentMeta', () => {
     expect(pickAutomationBotCommentMeta({ comment: 'hi', commented_by: 'A' })).toEqual({
       text: 'hi',
       by: 'A',
+      name: 'A',
+      at: '',
     });
     expect(
       pickAutomationBotCommentMeta({ comments: { comment: 'ok', commented_by: 'B' } }),
-    ).toEqual({ text: 'ok', by: 'B' });
+    ).toEqual({ text: 'ok', by: 'B', name: 'B', at: '' });
+  });
+
+  it('prefers commented_by_name and commented_at over ids', () => {
+    expect(
+      pickAutomationBotCommentMeta({
+        comment: 'called back',
+        commented_by: '665f1c2a9b1e4d0012ab34cd',
+        commented_by_id: '665f1c2a9b1e4d0012ab34cd',
+        commented_by_name: 'Ravi Kumar',
+        commented_at: '2026-12-21T08:20:11.432Z',
+      }),
+    ).toEqual({
+      text: 'called back',
+      by: 'Ravi Kumar',
+      name: 'Ravi Kumar',
+      at: '2026-12-21T08:20:11.432Z',
+    });
+    expect(formatAutomationBotCommentedAt('2026-12-21T08:20:11.432Z')).toMatch(/2026/);
   });
 });
 

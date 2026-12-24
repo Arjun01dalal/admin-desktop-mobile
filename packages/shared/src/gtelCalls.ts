@@ -927,6 +927,7 @@ export type GtelC2cTarget = {
   userName?: string;
   appName?: string;
   lastActivity?: string;
+  createdAt?: string;
   balance?: string | number;
   bonusBalance?: string | number;
   campaignDataId?: string;

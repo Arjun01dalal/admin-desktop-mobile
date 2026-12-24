@@ -67,6 +67,13 @@ export const styles = StyleSheet.create({
     marginBottom: spacing(2),
   },
   metaCell: { width: '47%' },
+  metaCellFull: { width: '100%' },
+  metaLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
   metaLabel: {
     color: colors.muted,
     fontSize: 9,
@@ -74,8 +81,18 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.3,
     marginBottom: 2,
   },
-  metaValue: { color: colors.foreground, fontSize: 11, fontWeight: '700' },
+  metaValue: {
+    color: colors.foreground,
+    fontSize: 11,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
   metaLink: { color: colors.primary, textDecorationLine: 'underline' },
+  copyBtn: {
+    color: colors.primary,
+    fontSize: 10,
+    fontWeight: '800',
+  },
   formHeader: {
     flexDirection: 'row',
     alignItems: 'center',

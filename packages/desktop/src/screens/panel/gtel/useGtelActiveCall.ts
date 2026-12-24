@@ -39,6 +39,7 @@ export type GtelActiveCallController = {
   dpId: string;
   appName: string;
   lastActivity: string;
+  createdAt: string;
   balanceRaw: string | number | undefined;
   bonusRaw: string | number | undefined;
   callId: string;
@@ -393,6 +394,7 @@ export function useGtelActiveCall({ target, onClose, onEnded }: Args): GtelActiv
     dpId: String(active?.userId || target.userId || '').trim(),
     appName: String(active?.appName || target.appName || '').trim(),
     lastActivity: String(active?.lastActivity || target.lastActivity || '').trim(),
+    createdAt: String(active?.createdAt || target.createdAt || '').trim(),
     balanceRaw: active?.balance ?? target.balance,
     bonusRaw: active?.bonusBalance ?? target.bonusBalance,
     callId,

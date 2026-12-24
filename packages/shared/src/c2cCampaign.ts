@@ -3,6 +3,8 @@
  * (admin-panel-domains C2cCampaignData / campaignApi parity).
  */
 
+import { pickEngagementLastActivity, pickLastActivityRaw } from './lastActivity';
+
 export type C2cCampaignCaller = {
   _id: string;
   name: string;
@@ -79,10 +81,20 @@ export type C2cNextCampaignCall = {
   name?: string;
   appName?: string;
   lastActivity?: string;
+  balance?: string | number;
+  bonusBalance?: string | number;
+  createdAt?: string;
   previousNote?: unknown;
   authUrl?: string;
   userMobile?: string;
   raw?: unknown;
+};
+
+export type C2cLeadFetchers = {
+  fetchUserById?: (userId: string) => Promise<unknown>;
+  fetchUserByMobile?: (mobile: string) => Promise<unknown>;
+  fetchEncryptedUser?: (userId: string) => Promise<unknown>;
+  fetchWalletSummary?: (userId: string) => Promise<unknown>;
 };
 
 export type C2cAddCustomersResult = {
@@ -228,11 +240,178 @@ function normalizeCreatedBy(raw: unknown): C2cCampaignCreatedBy | undefined {
   return { _id, name, empCode };
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function unwrapLeadPayload(source: unknown): Record<string, unknown> | null {
+  const rec = asRecord(source);
+  if (!rec) return null;
+  const nested = asRecord(rec.payload) || asRecord(rec.data);
+  return nested || rec;
+}
+
+const NESTED_USER_KEYS = [
+  'snapshot',
+  'userSnapshot',
+  'user',
+  'userDetails',
+  'userData',
+  'customer',
+  'User',
+] as const;
+
+function collectLeadSources(...roots: unknown[]): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const seen = new Set<Record<string, unknown>>();
+  const push = (value: unknown) => {
+    const rec = asRecord(value);
+    if (!rec || seen.has(rec)) return;
+    seen.add(rec);
+    out.push(rec);
+    for (const key of NESTED_USER_KEYS) push(rec[key]);
+  };
+  for (const root of roots) {
+    push(root);
+    const unwrapped = unwrapLeadPayload(root);
+    if (unwrapped) push(unwrapped);
+  }
+  return out;
+}
+
+function stringifyLeadDate(value: unknown): string | undefined {
+  const fromCoerce = coerceDateField(value);
+  if (fromCoerce) return fromCoerce;
+  const parsed = pickLastActivityRaw(
+    value && typeof value === 'object' ? value : { lastActivity: value },
+  );
+  return coerceDateField(parsed);
+}
+
+function pickLastActivityFromSources(sources: Record<string, unknown>[]): string | undefined {
+  for (const source of sources) {
+    const text = stringifyLeadDate(pickEngagementLastActivity(source.engagement));
+    if (text) return text;
+  }
+  for (const source of sources) {
+    const raw = pickLastActivityRaw(source);
+    const text = stringifyLeadDate(raw);
+    if (text) return text;
+  }
+  return undefined;
+}
+
+function pickPresent(sources: Record<string, unknown>[], keys: string[]): string | number | undefined {
+  for (const source of sources) {
+    for (const key of keys) {
+      const value = source[key];
+      if (value == null) continue;
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      const text = String(value).trim();
+      if (text) return value as string | number;
+    }
+  }
+  return undefined;
+}
+
+function tryCreatedAtFields(obj: Record<string, unknown>): string | undefined {
+  // Prefer createdOn (user registration) over createdAt (often campaign/wallet row time).
+  return stringifyLeadDate(
+    obj.createdOn ??
+      obj.created_on ??
+      obj.registeredOn ??
+      obj.registrationDate ??
+      obj.createdAt ??
+      obj.created_at,
+  );
+}
+
+/** Campaign next-call / campaignData docs — their top-level createdAt is lead-assign time, not user DOJ. */
+function isLikelyCampaignLeadDoc(row: Record<string, unknown>): boolean {
+  if (row.campaignName != null || row.assignedTo != null || row.assignedAt != null) return true;
+  if (row.campaignDataId != null && row.raw != null) return true; // hydrated C2cNextCampaignCall shape
+  if (row.userId != null && row.status != null && (row.snapshot != null || row.userSnapshot != null || row.userMobile != null)) {
+    return true;
+  }
+  return false;
+}
+
+function isLikelyWalletSummary(row: Record<string, unknown>): boolean {
+  if (row.walletHistory != null || row.totalDeposit != null || row.totalWithdrawal != null) return true;
+  // Balance-only hydrate blob without identity fields.
+  if (
+    (row.balance != null || row.bonusWalletBalance != null) &&
+    row._id == null &&
+    row.mobile == null &&
+    row.name == null &&
+    row.userId == null &&
+    row.engagement == null
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * User registration date only.
+ * Prefer nested live/user/snapshot (admin parity), then getAll/encrypted user rows.
+ * Never use campaign-lead or wallet-summary top-level createdAt.
+ */
+function pickCreatedAtFromSources(sources: Record<string, unknown>[]): string | undefined {
+  const nestedKeys = [
+    'live',
+    'user',
+    'userDetails',
+    'userData',
+    'snapshot',
+    'userSnapshot',
+    'User',
+  ] as const;
+
+  for (const source of sources) {
+    for (const key of nestedKeys) {
+      const nested = asRecord(source[key]);
+      if (!nested) continue;
+      const text = tryCreatedAtFields(nested);
+      if (text) return text;
+    }
+  }
+
+  for (const source of sources) {
+    if (isLikelyCampaignLeadDoc(source) || isLikelyWalletSummary(source)) continue;
+    const text = tryCreatedAtFields(source);
+    if (text) return text;
+  }
+
+  return undefined;
+}
+
+function pickBalanceFromSources(sources: Record<string, unknown>[]): string | number | undefined {
+  return pickPresent(sources, [
+    'balance',
+    'walletBalance',
+    'wallet_balance',
+    'availableBalance',
+    'currentBalance',
+  ]);
+}
+
+function pickBonusFromSources(sources: Record<string, unknown>[]): string | number | undefined {
+  return pickPresent(sources, [
+    'bonusWalletBalance',
+    'bonusBalance',
+    'bonus_balance',
+    'bonus',
+  ]);
+}
+
 function pickPhone(row: Record<string, unknown>): string {
   const snap =
     (row.snapshot as Record<string, unknown> | undefined) ||
     (row.userSnapshot as Record<string, unknown> | undefined) ||
     (row.user as Record<string, unknown> | undefined) ||
+    (row.userDetails as Record<string, unknown> | undefined) ||
     {};
   return firstString(
     row.userMobile,
@@ -411,11 +590,8 @@ export function extractC2cNextCampaignCall(body: unknown): C2cNextCampaignCall |
       : null;
   if (!row) return null;
 
-  const snap =
-    (row.snapshot as Record<string, unknown> | undefined) ||
-    (row.userSnapshot as Record<string, unknown> | undefined) ||
-    (row.user as Record<string, unknown> | undefined) ||
-    {};
+  const sources = collectLeadSources(row, payload);
+  const snap = sources.find((s) => s !== row && s !== payload) || {};
   const campaignDataId = firstString(
     row._id,
     row.campaignDataId,
@@ -436,7 +612,10 @@ export function extractC2cNextCampaignCall(body: unknown): C2cNextCampaignCall |
   const phoneNumber = firstString(pickPhone(row), pickPhone(snap), pickPhone(payload));
   const name = firstString(row.name, row.userName, row.username, snap.name, snap.userName);
   const appName = firstString(row.appName, row.clientName, snap.appName, snap.clientName);
-  const lastActivity = firstString(row.lastActivity, row.activeUser, snap.lastActivity, snap.activeUser);
+  const lastActivity = pickLastActivityFromSources(sources);
+  const balance = pickBalanceFromSources(sources);
+  const bonusBalance = pickBonusFromSources(sources);
+  const createdAt = pickCreatedAtFromSources(sources);
   const authUrl = resolveAuthUrl(row, payload);
 
   if (!phoneNumber && !campaignDataId && !userId) return null;
@@ -449,10 +628,185 @@ export function extractC2cNextCampaignCall(body: unknown): C2cNextCampaignCall |
     name: name || undefined,
     appName: appName || undefined,
     lastActivity: lastActivity || undefined,
+    balance,
+    bonusBalance,
+    createdAt,
     previousNote: row.previousNote ?? snap.previousNote ?? payload.previousNote,
     authUrl: authUrl || undefined,
     raw: row,
   };
+}
+
+export function extractUserRowsFromGetAll(data: unknown): Record<string, unknown>[] {
+  const queue: unknown[] = [data];
+  const seen = new Set<unknown>();
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur == null || seen.has(cur)) continue;
+    seen.add(cur);
+    if (Array.isArray(cur)) {
+      return cur.filter((row): row is Record<string, unknown> => Boolean(asRecord(row)));
+    }
+    const rec = asRecord(cur);
+    if (!rec) continue;
+    for (const key of ['user', 'users', 'items', 'docs', 'list', 'records', 'payload', 'data']) {
+      if (rec[key] != null) queue.push(rec[key]);
+    }
+  }
+  return [];
+}
+
+export function unpackC2cWalletSummary(data: unknown): Record<string, unknown> {
+  let cur: unknown = data;
+  for (let i = 0; i < 4; i += 1) {
+    const obj = asRecord(cur);
+    if (!obj) break;
+    if (
+      obj.totalDeposit != null ||
+      obj.totalWithdrawal != null ||
+      obj.balance != null ||
+      obj.bonusWalletBalance != null ||
+      obj.walletHistory != null
+    ) {
+      // Strip timestamps so wallet row dates never overwrite user Created At.
+      const {
+        createdAt: _c1,
+        createdOn: _c2,
+        created_at: _c3,
+        created_on: _c4,
+        updatedAt: _u1,
+        updatedOn: _u2,
+        ...rest
+      } = obj;
+      return rest;
+    }
+    if (obj.payload && typeof obj.payload === 'object' && !Array.isArray(obj.payload)) {
+      cur = obj.payload;
+      continue;
+    }
+    if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+      cur = obj.data;
+      continue;
+    }
+    break;
+  }
+  return asRecord(cur) || {};
+}
+
+function pickMatchingUserRow(
+  rows: Record<string, unknown>[],
+  next: C2cNextCampaignCall,
+): Record<string, unknown> | null {
+  if (!rows.length) return null;
+  const userId = String(next.userId || '').trim();
+  const phone = String(next.phoneNumber || '').replace(/\D/g, '').slice(-10);
+  const match = rows.find((row) => {
+    const id = firstString(row._id, row.userId, row.dp_id, row.dpId);
+    if (userId && id && id === userId) return true;
+    const mobile = firstString(row.mobile, row.userMobile, row.phone).replace(/\D/g, '').slice(-10);
+    return Boolean(phone && mobile && mobile === phone);
+  });
+  return match || rows[0] || null;
+}
+
+function flattenLeadSource(source: unknown, next: C2cNextCampaignCall): unknown[] {
+  if (source == null) return [];
+  const rows = extractUserRowsFromGetAll(source);
+  if (rows.length) {
+    const match = pickMatchingUserRow(rows, next);
+    return match ? [match] : rows;
+  }
+  const unwrapped = unwrapLeadPayload(source);
+  return unwrapped ? [source, unwrapped] : [source];
+}
+
+export function c2cNextCallMissingLeadFields(next: C2cNextCampaignCall | null | undefined): boolean {
+  if (!next) return true;
+  return (
+    !String(next.lastActivity || '').trim() ||
+    next.balance == null ||
+    next.bonusBalance == null ||
+    !String(next.createdAt || '').trim()
+  );
+}
+
+export function mergeC2cNextCampaignCall(
+  next: C2cNextCampaignCall,
+  ...sources: unknown[]
+): C2cNextCampaignCall {
+  const collected = collectLeadSources(
+    next,
+    next.raw,
+    ...sources.flatMap((source) => flattenLeadSource(source, next)),
+  );
+  const lastActivity = pickLastActivityFromSources(collected) || next.lastActivity;
+  const balance = pickBalanceFromSources(collected) ?? next.balance;
+  const bonusBalance = pickBonusFromSources(collected) ?? next.bonusBalance;
+  const createdAt = pickCreatedAtFromSources(collected) || next.createdAt;
+  const name =
+    next.name ||
+    firstString(...collected.flatMap((row) => [row.name, row.userName, row.username])) ||
+    undefined;
+  const appName =
+    next.appName ||
+    firstString(...collected.flatMap((row) => [row.appName, row.clientName, row.app_name])) ||
+    undefined;
+  return {
+    ...next,
+    name,
+    appName,
+    lastActivity: lastActivity || undefined,
+    balance,
+    bonusBalance,
+    createdAt,
+  };
+}
+
+export async function hydrateC2cNextCampaignCall(
+  next: C2cNextCampaignCall,
+  fetchers: C2cLeadFetchers,
+): Promise<C2cNextCampaignCall> {
+  const sources: unknown[] = [];
+  const jobs: Array<Promise<void>> = [];
+
+  const pushResult = (value: unknown) => {
+    if (value != null) sources.push(value);
+  };
+
+  if (next.userId && fetchers.fetchUserById) {
+    jobs.push(
+      fetchers
+        .fetchUserById(next.userId)
+        .then(pushResult)
+        .catch(() => undefined),
+    );
+  } else if (next.phoneNumber && fetchers.fetchUserByMobile) {
+    jobs.push(
+      fetchers
+        .fetchUserByMobile(next.phoneNumber)
+        .then(pushResult)
+        .catch(() => undefined),
+    );
+  }
+  if (next.userId && fetchers.fetchEncryptedUser) {
+    jobs.push(
+      fetchers
+        .fetchEncryptedUser(next.userId)
+        .then((value) => pushResult(unwrapLeadPayload(value) || value))
+        .catch(() => undefined),
+    );
+  }
+  if (next.userId && fetchers.fetchWalletSummary) {
+    jobs.push(
+      fetchers
+        .fetchWalletSummary(next.userId)
+        .then((value) => pushResult(unpackC2cWalletSummary(value)))
+        .catch(() => undefined),
+    );
+  }
+
+  if (jobs.length) await Promise.all(jobs);
+  return mergeC2cNextCampaignCall(next, ...sources);
 }
 
 export function extractC2cAddCustomersResult(body: unknown): C2cAddCustomersResult {

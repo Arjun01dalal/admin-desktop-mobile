@@ -453,7 +453,15 @@ export const parseAllBanks = async (
   }
 
   if (isShyam) {
-    const pushFcmRow = (date: string, nameRaw: string, amountRaw: any) => {
+    // Same name + same amount on the same date can be two real payouts.
+    // Uniqueness is the Kotak FCM ref, not name/amount/date.
+    const seenFcm = new Set<string>();
+    const pushFcmRow = (
+      date: string,
+      nameRaw: string,
+      amountRaw: any,
+      fcmRaw?: string,
+    ) => {
       const amount = formatAmount(amountRaw);
       // Keep sheet spaces (e.g. "VANTELA PEER BASHA") for display + getAllTransaction
       const name = String(nameRaw || "")
@@ -466,15 +474,12 @@ export const parseAllBanks = async (
       if (/AMOUNT\s+LIMIT\s+EXCEEDED/i.test(name)) return;
       const matchName = compactShyamMatchName(name);
       if (!matchName) return;
-      const key = `${matchName}|${amount}|${date || ""}`;
-      if (
-        results.some(
-          (r) =>
-            `${compactShyamMatchName(r.Name || r.name)}|${r.Amount}|${r.date || ""}` ===
-            key,
-        )
-      ) {
-        return;
+      const fcmRef = String(fcmRaw || "")
+        .trim()
+        .toUpperCase();
+      if (fcmRef) {
+        if (seenFcm.has(fcmRef)) return;
+        seenFcm.add(fcmRef);
       }
       results.push({
         date: date || "",
@@ -483,6 +488,7 @@ export const parseAllBanks = async (
         userName: matchName,
         userBankName: name,
         enrichMode: "shyamFcm",
+        ...(fcmRef ? { fcmRef } : {}),
       });
     };
 
@@ -496,14 +502,21 @@ export const parseAllBanks = async (
     // New Kotak format: IMPS-JAYA YOGESH SATRAMWAR E FCM-261201QOOT55 43,599.00
     // Old format: IMPS-NAME FCM-xxxxx amount (single-token name)
     const impsRegex =
-      /(?:(\d{1,2}\s+[A-Za-z]{3}\s+\d{4})\s+)?IMPS-([A-Za-z0-9]+(?:\s+[A-Za-z0-9]+)*)\s+FCM-[A-Za-z0-9]+\s+([\d,]+\.\d{2})/gi;
+      /(?:(\d{1,2}\s+[A-Za-z]{3}\s+\d{4})\s+)?IMPS-([A-Za-z0-9]+(?:\s+[A-Za-z0-9]+)*)\s+FCM-([A-Za-z0-9]+)\s+([\d,]+\.\d{2})/gi;
     let match;
     while ((match = impsRegex.exec(cleanText)) !== null) {
-      pushFcmRow(match[1] || "", match[2], match[3]);
+      pushFcmRow(match[1] || "", match[2], match[4], match[3]);
+    }
+
+    // NEFT-BANDARIRADHIKA-CMS3382656644848 FCM-261204QR6NIZ 10,780.00
+    const neftRegex =
+      /(?:(\d{1,2}\s+[A-Za-z]{3}\s+\d{4})\s+)?NEFT-([A-Za-z0-9]+(?:\s+[A-Za-z0-9]+)*)-CMS[A-Za-z0-9]+\s+FCM-([A-Za-z0-9]+)\s+([\d,]+\.\d{2})/gi;
+    while ((match = neftRegex.exec(cleanText)) !== null) {
+      pushFcmRow(match[1] || "", match[2], match[4], match[3]);
     }
 
     const iftTokenRegex =
-      /IFT\s*-\s*([A-Za-z0-9]+)\s*-\s*FCM\s*-\s*[A-Za-z0-9]+/gi;
+      /IFT\s*-\s*([A-Za-z0-9]+)\s*-\s*FCM\s*-\s*([A-Za-z0-9]+)/gi;
     while ((match = iftTokenRegex.exec(cleanText)) !== null) {
       const nameRaw = match[1];
       const before = cleanText.slice(Math.max(0, match.index - 80), match.index);
@@ -515,7 +528,7 @@ export const parseAllBanks = async (
       const amountRaw =
         after.match(/-?\s*([\d,]+\.\d{2})/)?.[1] ||
         before.match(/-?\s*([\d,]+\.\d{2})\s*$/)?.[1];
-      if (amountRaw) pushFcmRow(date, nameRaw, amountRaw);
+      if (amountRaw) pushFcmRow(date, nameRaw, amountRaw, match[2]);
     }
 
     // Drop original debit whose IMPS was returned (IMPS-RTN same amount)

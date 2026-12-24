@@ -47,6 +47,7 @@ import {
   formatAutomationBotOutcomeValue,
   formatAutomationBotRowLanguage,
   formatAutomationBotWhatsappSummary,
+  formatAutomationBotCommentedAt,
   formatOutcomeYesFilterLabel,
   humanizeOutcomeKey,
   pickAutomationBotCommentMeta,
@@ -705,6 +706,8 @@ export function AutomationBotCallsPage() {
     const savedComment = commentText.trim();
     const rowKey = commentRowKey;
     const commentedBy = String(user?._id || user?.name || '').trim();
+    const commentedByName = String(user?.name || '').trim();
+    const commentedAt = new Date().toISOString();
     setCommentSaving(true);
     try {
       const res = await secureApi('callLogs.updateCallData', {
@@ -726,6 +729,9 @@ export function AutomationBotCallsPage() {
               comment: savedComment,
               comments: savedComment,
               commented_by: commentedBy,
+              commented_by_id: commentedBy,
+              commented_by_name: commentedByName || commentedBy,
+              commented_at: commentedAt,
             };
           }),
         );
@@ -740,6 +746,8 @@ export function AutomationBotCallsPage() {
       setCommentSaving(false);
     }
   }, [commentCallSid, commentRowKey, commentText, user?._id, user?.name]);
+
+
 
   const durationFilter = useMemo(() => durationPresetParams(durationPreset), [durationPreset]);
   const sortFilter = useMemo(() => durationSortParams(durationSort), [durationSort]);
@@ -1171,15 +1179,21 @@ export function AutomationBotCallsPage() {
         width: 160,
         render: (r) => {
           const meta = pickAutomationBotCommentMeta(r);
-          if (!meta.text && !meta.by) return '—';
+          const commentedAt = formatAutomationBotCommentedAt(meta.at);
+          if (!meta.text && !meta.name && !commentedAt) return '—';
           return (
             <Stack spacing={0.15}>
               <Typography variant="body2" sx={{ fontSize: 11 }}>
                 {meta.text || '—'}
               </Typography>
-              {meta.by ? (
+              {meta.name ? (
                 <Typography variant="caption" color="text.secondary">
-                  {meta.by}
+                  {meta.name}
+                </Typography>
+              ) : null}
+              {commentedAt ? (
+                <Typography variant="caption" color="text.secondary">
+                  {commentedAt}
                 </Typography>
               ) : null}
             </Stack>

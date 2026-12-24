@@ -7,6 +7,7 @@ import { UserReportModal } from '@/screens/panel/userReport/UserReportModal';
 import CallEndIcon from '@mui/icons-material/CallEnd';
 import CloseIcon from '@mui/icons-material/Close';
 import CallIcon from '@mui/icons-material/Call';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import {
   formatGtelBalanceDisplay,
   formatGtelCallElapsed,
@@ -15,7 +16,8 @@ import {
   isNegativeGtelBalance,
   type GtelC2cTarget,
 } from '@astro/shared';
-import { formatDisplayDate } from '@/utils/dates';
+import { copyToClipboard } from '@/utils/clipboard';
+import { formatGtelStamp } from './helpers';
 import {
   Box,
   Button,
@@ -44,12 +46,22 @@ function MetaRow({
   value,
   danger,
   onClick,
+  copyText,
+  fullWidth,
+  wrap,
 }: {
   label: string;
   value: ReactNode;
   danger?: boolean;
   onClick?: () => void;
+  /** When set, shows a copy icon that copies this string. */
+  copyText?: string;
+  fullWidth?: boolean;
+  wrap?: boolean;
 }) {
+  const [copied, setCopied] = useState(false);
+  const canCopy = Boolean(copyText && copyText !== '-' && copyText !== '—');
+
   return (
     <Box
       sx={{
@@ -61,21 +73,50 @@ function MetaRow({
         borderColor: 'divider',
         bgcolor: (t) =>
           t.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+        gridColumn: fullWidth ? '1 / -1' : undefined,
       }}
     >
-      <Typography
-        fontSize={9}
-        color="text.secondary"
-        fontWeight={700}
-        letterSpacing={0.4}
-        sx={{ textTransform: 'uppercase' }}
-      >
-        {label}
-      </Typography>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5}>
+        <Typography
+          fontSize={9}
+          color="text.secondary"
+          fontWeight={700}
+          letterSpacing={0.4}
+          sx={{ textTransform: 'uppercase' }}
+        >
+          {label}
+        </Typography>
+        {canCopy ? (
+          <Tooltip title={copied ? 'Copied' : 'Copy'}>
+            <IconButton
+              size="small"
+              aria-label={`Copy ${label}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                void copyToClipboard(String(copyText), {
+                  successMessage: `${label} copied`,
+                }).then((ok) => {
+                  if (!ok) return;
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1200);
+                });
+              }}
+              sx={{
+                width: 22,
+                height: 22,
+                color: copied ? 'success.main' : 'text.secondary',
+                '&:hover': { color: 'text.primary', bgcolor: 'action.hover' },
+              }}
+            >
+              <ContentCopyIcon sx={{ fontSize: 13 }} />
+            </IconButton>
+          </Tooltip>
+        ) : null}
+      </Stack>
       <Typography
         fontSize={11.5}
         fontWeight={700}
-        noWrap
+        noWrap={!wrap}
         title={typeof value === 'string' || typeof value === 'number' ? String(value) : undefined}
         onClick={onClick}
         sx={{
@@ -83,6 +124,8 @@ function MetaRow({
           color: danger ? 'error.main' : onClick ? 'primary.main' : 'text.primary',
           cursor: onClick ? 'pointer' : 'default',
           textDecoration: onClick ? 'underline' : 'none',
+          wordBreak: wrap ? 'break-all' : undefined,
+          whiteSpace: wrap ? 'normal' : undefined,
         }}
       >
         {value}
@@ -223,15 +266,18 @@ export function GtelClick2CallModal({ target, onClose, onEnded }: Props) {
               label="DP ID"
               value={call.dpId || '-'}
               onClick={call.dpId ? () => setReportOpen(true) : undefined}
+              copyText={call.dpId || undefined}
+              fullWidth
+              wrap
             />
             <MetaRow label="Name" value={call.cxName || '-'} />
             <MetaRow
               label="Last Activity"
-              value={
-                call.lastActivity
-                  ? formatDisplayDate(call.lastActivity) || call.lastActivity
-                  : '-'
-              }
+              value={call.lastActivity ? formatGtelStamp(call.lastActivity) : '-'}
+            />
+            <MetaRow
+              label="Created At"
+              value={call.createdAt ? formatGtelStamp(call.createdAt) : '-'}
             />
             <MetaRow
               label="Balance"

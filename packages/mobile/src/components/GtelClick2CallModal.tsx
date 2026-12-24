@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   ScrollView,
   Text,
@@ -12,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import {
   buildGtelClickToCallBody,
   canConfirmGtelHangup,
@@ -38,7 +40,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '../theme';
 import { secureApi } from '../api/client';
 import { getStoredUser } from '../lib/webShim';
-import { formatDisplayDate } from '../utils/dates';
+import { formatDisplayDate, formatDisplayTime } from '../utils/dates';
 import { styles } from './GtelClick2CallModal.styles';
 
 export { canShowGtelC2c };
@@ -341,6 +343,7 @@ export function GtelClick2CallModal({
   const cxName = String(active?.userName || '').trim() || '—';
   const appName = String(active?.appName || '').trim();
   const lastActivity = String(active?.lastActivity || '').trim();
+  const createdAt = String(active?.createdAt || '').trim();
   const canConfirm = canConfirmGtelHangup({ callId, disposition, hangingUp });
   const statusLabel = ended
     ? 'Ended'
@@ -429,11 +432,24 @@ export function GtelClick2CallModal({
 
           {live ? (
             <View style={styles.metaGrid}>
-              <View style={styles.metaCell}>
-                <Text style={styles.metaLabel}>DP ID</Text>
+              <View style={[styles.metaCell, styles.metaCellFull]}>
+                <View style={styles.metaLabelRow}>
+                  <Text style={styles.metaLabel}>DP ID</Text>
+                  {dpId ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        void Clipboard.setStringAsync(dpId).then(() => {
+                          Alert.alert('Copied', 'DP ID copied');
+                        });
+                      }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Text style={styles.copyBtn}>Copy</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
                 <Text
                   style={[styles.metaValue, onOpenReport && dpId ? styles.metaLink : null]}
-                  numberOfLines={1}
                   onPress={onOpenReport && dpId ? openDpReport : undefined}
                 >
                   {dpId || '-'}
@@ -448,7 +464,21 @@ export function GtelClick2CallModal({
               <View style={styles.metaCell}>
                 <Text style={styles.metaLabel}>LAST ACTIVITY</Text>
                 <Text style={styles.metaValue} numberOfLines={1}>
-                  {lastActivity ? formatDisplayDate(lastActivity) || lastActivity : '-'}
+                  {lastActivity
+                    ? `${formatDisplayDate(lastActivity) || lastActivity}${
+                        formatDisplayTime(lastActivity) ? ` ${formatDisplayTime(lastActivity)}` : ''
+                      }`
+                    : '-'}
+                </Text>
+              </View>
+              <View style={styles.metaCell}>
+                <Text style={styles.metaLabel}>CREATED AT</Text>
+                <Text style={styles.metaValue} numberOfLines={1}>
+                  {createdAt
+                    ? `${formatDisplayDate(createdAt) || createdAt}${
+                        formatDisplayTime(createdAt) ? ` ${formatDisplayTime(createdAt)}` : ''
+                      }`
+                    : '-'}
                 </Text>
               </View>
               <View style={styles.metaCell}>
